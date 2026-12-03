@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getShopeeDocumentSyncStatus } from '../services/api.js';
+import ShopeeDocumentBatchDialog from './ShopeeDocumentBatchDialog.jsx';
+import { collectDocumentRange, documentRangeBounds, rangeIncludes } from './shopeeDocumentRange.js';
+import { useShopeeDocumentRange } from './useShopeeDocumentRange.js';
 
 const SHOP_OPTIONS = [
   ['all', 'ทุกร้าน'],
@@ -84,22 +87,24 @@ function evidenceTitle(cell) {
   ].join('\n');
 }
 
-function StatusCell({ cell, row }) {
+function StatusCell({ cell, row, rowIndex, dayIndex, selected, selecting }) {
   const meta = cellMeta(cell);
   const jobId = cell.evidence?.jobId;
   const params = new URLSearchParams(jobId ? { job: jobId } : {
     shop: row.shopCode, report: row.reportType, date: cell.date,
   });
+  const label = `${row.shopName} ${row.label} ${formatDate(cell.date, { long: true, year: true })} ${meta.label}`;
   return (
-    <td className="shopee-sync-cell" data-state={cell.status} title={evidenceTitle(cell)}>
-      <Link
-        aria-label={`${row.shopName} ${row.label} ${formatDate(cell.date, { long: true, year: true })} ${meta.label}`}
-        className="shopee-sync-cell-link"
-        state={jobId ? undefined : { cell, label: row.label, shopName: row.shopName }}
-        to={`?${params}`}
-      >
-        {meta.icon}
-      </Link>
+    <td className="shopee-sync-cell" data-range-day={dayIndex} data-range-row={rowIndex}
+      data-range-selected={selected || undefined} data-state={cell.status} title={evidenceTitle(cell)}>
+      {selecting ? (
+        <button aria-label={label} aria-pressed={selected} className="shopee-sync-cell-link" type="button">{meta.icon}</button>
+      ) : (
+        <Link aria-label={label} className="shopee-sync-cell-link" draggable={false}
+          state={jobId ? undefined : { cell, label: row.label, shopName: row.shopName }} to={`?${params}`}>
+          {meta.icon}
+        </Link>
+      )}
     </td>
   );
 }
@@ -123,6 +128,18 @@ export function ShopeeDocumentSyncStatusView({
         || (groupFilter === 'weekly' ? row.cadence === 'weekly' : row.cadence !== 'weekly'))
       .map((row) => ({ ...row, shopCode: shop.shopCode, shopName: shop.shopName }))
   )), [data, groupFilter, shopFilter]);
+  const selection = useShopeeDocumentRange();
+  const { range, selecting, awaitingEnd, clearRange } = selection;
+  const [batch, setBatch] = useState(null);
+  useEffect(() => { clearRange(); }, [clearRange, data?.asOfDate, days, groupFilter, shopFilter]);
+  const bounds = useMemo(() => documentRangeBounds(range, visibleRows.length), [range, visibleRows.length]);
+  const { documents, unavailable, dates } = useMemo(
+    () => collectDocumentRange(visibleRows, data?.dates || [], bounds), [bounds, data, visibleRows],
+  );
+  const dateLabel = dates.length > 1
+    ? `${formatDate(dates.at(-1), { long: true, year: true })} – ${formatDate(dates[0], { long: true, year: true })}`
+    : formatDate(dates[0], { long: true, year: true });
+  const openBatch = (mode) => setBatch({ mode, documents, dateLabel });
 
   return (
     <section className="panel shopee-sync-panel">
@@ -185,13 +202,38 @@ export function ShopeeDocumentSyncStatusView({
             ))}
           </div>
 
-          <p className="shopee-sync-scroll-hint" id="shopee-sync-scroll-hint">
-            เลื่อนหน้าขึ้นลงเพื่อดูเอกสารทั้งหมด · เลื่อนตารางซ้ายขวาเพื่อดูวันย้อนหลัง
-          </p>
+          <div className="shopee-sync-range-bar" data-active={Boolean(bounds) || selecting}>
+            <div className="shopee-sync-range-controls">
+              <button aria-pressed={selecting} className="shopee-sync-action" onClick={selection.toggleSelecting} type="button">
+                {selecting ? 'ออกจากโหมดเลือกช่วง' : 'เลือกช่วงวันที่'}
+              </button>
+              <p id="shopee-sync-scroll-hint">
+                {selecting ? (awaitingEnd ? 'เลือกวันหรือช่องปลายช่วง' : 'เลือกวันหรือช่องเริ่มต้น แล้วเลือกปลายช่วง')
+                  : 'ลากที่หัววันที่เพื่อเลือกทุกแถว หรือลากในตารางเพื่อเลือกเฉพาะแถวที่ต้องการ'}
+              </p>
+            </div>
+            <div className="shopee-sync-range-result">
+              <div aria-live="polite" className="shopee-sync-range-summary">
+                <strong>{bounds ? `${documents.length} เอกสาร` : 'ยังไม่ได้เลือกช่วง'}</strong>
+                {bounds && <span>{dateLabel}{unavailable ? ` · ไม่มีไฟล์หรือยังไม่พร้อม ${unavailable} ช่อง` : ''}</span>}
+              </div>
+              <div className="shopee-sync-range-actions">
+                <button className="shopee-sync-action" data-primary disabled={!documents.length} onClick={() => openBatch('preview')} type="button">เปิดพรีวิวชุด</button>
+                <button className="shopee-sync-action" disabled={!documents.length} onClick={() => openBatch('download')} type="button">ดาวน์โหลด ZIP</button>
+                <button className="shopee-sync-action" disabled={!documents.length} onClick={() => openBatch('print')} type="button">พิมพ์ชุด</button>
+                <button className="shopee-sync-action" disabled={!bounds} onClick={clearRange} type="button">ล้างการเลือก</button>
+              </div>
+            </div>
+          </div>
           <div
             aria-describedby="shopee-sync-scroll-hint"
             aria-label="ตารางสถานะเอกสาร Shopee"
             className="shopee-sync-table-wrap"
+            data-selecting={selecting || undefined}
+            onClickCapture={selection.onClickCapture}
+            onKeyDown={(event) => { if (event.key === 'Escape' && range) clearRange(); }}
+            onPointerDown={selection.onPointerDown}
+            ref={selection.tableRef}
             role="region"
             tabIndex={0}
           >
@@ -200,11 +242,20 @@ export function ShopeeDocumentSyncStatusView({
                 <tr>
                   <th>ร้าน / เอกสาร</th>
                   <th>สรุป</th>
-                  {data.dates.map((date) => <th key={date}>{formatDate(date)}</th>)}
+                  {data.dates.map((date, dayIndex) => {
+                    const selected = bounds?.firstRow === 0 && bounds.lastRow === visibleRows.length - 1
+                      && rangeIncludes(bounds, 0, dayIndex);
+                    return (
+                      <th data-range-day={dayIndex} data-range-row={-1} data-range-selected={selected || undefined} key={date} scope="col">
+                        <button aria-label={`เลือกวันที่ ${formatDate(date, { long: true, year: true })} ทุกแถว`}
+                          aria-pressed={Boolean(selected)} className="shopee-sync-date-button" type="button">{formatDate(date)}</button>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((row) => (
+                {visibleRows.map((row, rowIndex) => (
                   <tr key={`${row.shopCode}:${row.reportType}`}>
                     <th scope="row">
                       <span>{row.shopName}</span>
@@ -214,7 +265,10 @@ export function ShopeeDocumentSyncStatusView({
                       <strong>{rowStatusLabel(row)}</strong>
                       <small>{row.latestCoveredDate ? `ถึง ${formatDate(row.latestCoveredDate, { long: true })}` : 'ยังไม่มีไฟล์'}</small>
                     </td>
-                    {row.cells.map((cell) => <StatusCell cell={cell} key={cell.date} row={row} />)}
+                    {row.cells.map((cell, dayIndex) => (
+                      <StatusCell cell={cell} dayIndex={dayIndex} key={cell.date} row={row} rowIndex={rowIndex}
+                        selected={rangeIncludes(bounds, rowIndex, dayIndex)} selecting={selecting} />
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -233,6 +287,7 @@ export function ShopeeDocumentSyncStatusView({
               ? ` · รายงานรายวันเริ่มเวลา ${data.dailyScheduleTime} น. และจะแสดงว่าขาดเมื่อเลย ${data.dailySlaTime} น.`
               : ''}
           </p>
+          {batch && <ShopeeDocumentBatchDialog {...batch} onClose={() => setBatch(null)} />}
         </>
       ) : null}
     </section>

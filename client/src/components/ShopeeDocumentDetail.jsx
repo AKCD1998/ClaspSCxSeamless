@@ -264,14 +264,14 @@ function StatusDocument({ date, report, shop, snapshot }) {
   );
 }
 
-export default function ShopeeDocumentDetail({ jobId, date, report, shop, snapshot }) {
+export default function ShopeeDocumentDetail({ jobId, date, report, shop, snapshot, embedded = false }) {
   return (
     <div className="shopee-document-detail-page">
-      <nav aria-label="นำทางเอกสาร">
+      {!embedded && <nav aria-label="นำทางเอกสาร">
         <Link className="shopee-document-button shopee-document-back" to="/shopee/document-sync-status">
           <span aria-hidden="true">←</span>กลับหน้าสถานะ
         </Link>
-      </nav>
+      </nav>}
       <section aria-label="รายละเอียดเอกสาร Shopee" className="panel shopee-document-detail">
         {jobId ? <JobDocument jobId={jobId} key={jobId} /> : (
           <StatusDocument date={date} key={`${shop}:${report}:${date}`} report={report} shop={shop} snapshot={snapshot} />

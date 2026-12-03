@@ -344,14 +344,27 @@ export function getShopeeDocumentDownloadUrl(jobId, member) {
   return `${API_BASE_URL}${shopeeDocumentFilePath(jobId, { member, mode: 'download' })}`;
 }
 
+async function readShopeeDocumentFile(response, message) {
+  if (response.ok) return response.blob();
+  const payload = await response.json().catch(() => null);
+  const error = new Error(payload?.error?.message || message);
+  error.status = response.status;
+  throw error;
+}
+
+export async function fetchShopeeDocumentOriginal(jobId, signal) {
+  const response = await fetch(getShopeeDocumentDownloadUrl(jobId), { credentials: 'include', signal });
+  return readShopeeDocumentFile(response, 'ดาวน์โหลดไฟล์ต้นฉบับไม่สำเร็จ');
+}
+
 export async function fetchShopeeDocumentPdf(jobId, { mode, member }, signal) {
   const response = await fetch(`${API_BASE_URL}${shopeeDocumentFilePath(jobId, { mode, member })}`, {
     credentials: 'include', signal,
   });
-  if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
+  if (response.ok && !response.headers.get('content-type')?.startsWith('application/pdf')) {
     throw new Error('เปิดพรีวิว PDF ไม่สำเร็จ');
   }
-  return response.blob();
+  return readShopeeDocumentFile(response, 'เปิดพรีวิว PDF ไม่สำเร็จ');
 }
 
 export async function getShopeeSalesSummaryExcel(filters = {}) {
