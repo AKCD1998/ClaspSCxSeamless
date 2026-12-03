@@ -35,7 +35,7 @@ function columnGroups(count) {
   return groups;
 }
 
-export function buildShopeeSheetPrint({ title, context, filename, sheetName, rows, rowFills = [], truncated }) {
+function worksheetMarkup({ title, context, filename, sheetName, rows, rowFills = [], truncated }) {
   const header = headerIndex(rows, rowFills);
   const groups = columnGroups(Math.max(...rows.map((row) => row.length), 0));
   const landscape = groups.some((group) => group.length > 8);
@@ -57,12 +57,14 @@ export function buildShopeeSheetPrint({ title, context, filename, sheetName, row
       <colgroup>${columns.map(() => '<col>').join('')}</colgroup>
       ${firstRows}<tbody>${sheetRows.slice(header + 1).join('')}</tbody></table></section>`;
   }).join('');
-  return `<!doctype html><html lang="th"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-    <title>${escapeHtml(`${sheetName} · ${filename}`)}</title>
-    <style>
-      @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 10mm; }
+  return { landscape, html: `<header><h1>${escapeHtml(title || sheetName)}</h1>
+    <p>${escapeHtml([context, `ชีต ${sheetName}`].filter(Boolean).join(' · '))}</p>
+    <p class="file">${escapeHtml(filename)}</p>
+    ${truncated ? '<p class="notice">เอกสารนี้แสดงตามขอบเขตพรีวิว กรุณาใช้ไฟล์ต้นฉบับเพื่อพิมพ์ข้อมูลครบ</p>' : ''}</header>
+    ${tables}` };
+}
+
+const sheetStyles = `
       :root { color-scheme: light; color: #252525; background: #fff; }
       body { margin: 0; padding: 20px; font: 12px/1.35 Arial, Tahoma, sans-serif; }
       header { border-top: 3px solid #ee4d2d; margin-bottom: 12px; padding-top: 10px; }
@@ -88,11 +90,44 @@ export function buildShopeeSheetPrint({ title, context, filename, sheetName, row
         th { padding: 1.5pt 2.5pt; }
         td { padding: 1pt 2.5pt; }
         tr { break-inside: avoid; }
-      }
-    </style></head><body>
-    <header><h1>${escapeHtml(title || sheetName)}</h1>
-    <p>${escapeHtml([context, `ชีต ${sheetName}`].filter(Boolean).join(' · '))}</p>
-    <p class="file">${escapeHtml(filename)}</p>
-    ${truncated ? '<p class="notice">เอกสารนี้แสดงตามขอบเขตพรีวิว กรุณาใช้ไฟล์ต้นฉบับเพื่อพิมพ์ข้อมูลครบ</p>' : ''}</header>
-    ${tables}</body></html>`;
+      }`;
+
+function printHtml(title, contents, pageStyles, withImages = false) {
+  const imagePolicy = withImages ? '; img-src blob:' : '';
+  return `<!doctype html><html lang="th"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'${imagePolicy}">
+    <title>${escapeHtml(title)}</title><style>${sheetStyles}${pageStyles}</style></head>
+    <body>${contents}</body></html>`;
+}
+
+export function buildShopeeSheetPrint(data) {
+  const { html, landscape } = worksheetMarkup(data);
+  return printHtml(`${data.sheetName} · ${data.filename}`, html, `@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 10mm; }`);
+}
+
+export function batchSheetChapter(data) {
+  const { html, landscape } = worksheetMarkup(data);
+  return `<article class="batch-part ${landscape ? 'batch-landscape' : 'batch-portrait'}">${html}</article>`;
+}
+
+export function batchPdfChapter(url, filename, page, landscape) {
+  return `<article class="batch-part batch-pdf ${landscape ? 'batch-landscape' : 'batch-portrait'}">
+    <img src="${escapeHtml(url)}" alt="${escapeHtml(`${filename} · หน้า ${page}`)}"></article>`;
+}
+
+export function buildShopeeBatchPrint(chapters) {
+  return printHtml('ชุดเอกสาร Shopee', chapters.join(''), `
+    @page batchTall { size: A4 portrait; margin: 10mm; }
+    @page batchWide { size: A4 landscape; margin: 10mm; }
+    .batch-part + .batch-part { margin-top: 24px; }
+    .batch-pdf img { display: block; margin: 0 auto; max-width: 100%; }
+    @media print {
+      .batch-part + .batch-part { break-before: page; margin-top: 0; }
+      .batch-portrait { page: batchTall; }
+      .batch-landscape { page: batchWide; }
+      .batch-pdf { break-inside: avoid; }
+      .batch-pdf img { max-width: 100%; max-height: 275mm; object-fit: contain; }
+      .batch-pdf.batch-landscape img { max-height: 188mm; }
+    }`, true);
 }
