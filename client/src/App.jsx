@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AnimatedThemeBackground from './components/AnimatedThemeBackground.jsx';
-import TopNavBar from './components/TopNavBar.jsx';
+import TopNavBar, { SHOPEE_DOCUMENT_STATUS } from './components/TopNavBar.jsx';
 import AccountingPrintBundlePage from './pages/AccountingPrintBundlePage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -41,9 +41,10 @@ function readInitialColorMode() {
   }
 }
 
-function AuthenticatedApp({ onLogout }) {
+function AuthenticatedApp({ onLogout, role }) {
   const location = useLocation();
-  const theme = resolveTheme(location.pathname);
+  const documentsOnly = role === 'shopee_documents';
+  const theme = documentsOnly ? 'shopee' : resolveTheme(location.pathname);
   const [colorMode, setColorMode] = useState(readInitialColorMode);
 
   useEffect(() => {
@@ -59,10 +60,16 @@ function AuthenticatedApp({ onLogout }) {
       <AnimatedThemeBackground theme={theme} />
       <TopNavBar
         colorMode={colorMode}
+        documentsOnly={documentsOnly}
         onToggleColorMode={() => setColorMode((mode) => (mode === 'dark' ? 'light' : 'dark'))}
         onLogout={onLogout}
       />
-      <Routes>
+      {documentsOnly ? (
+        <Routes>
+          <Route path={SHOPEE_DOCUMENT_STATUS.to} element={<ShopeeDocumentSyncStatusPage />} />
+          <Route path="*" element={<Navigate to={SHOPEE_DOCUMENT_STATUS.to} replace />} />
+        </Routes>
+      ) : <Routes>
         <Route index element={<UploadPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="accounting/print-bundle" element={<AccountingPrintBundlePage />} />
@@ -71,20 +78,20 @@ function AuthenticatedApp({ onLogout }) {
         <Route path="shopee/inbox" element={<ShopeeReportsPage />} />
         <Route path="shopee/orders" element={<ShopeeOrdersPage />} />
         <Route path="shopee/sales-summary" element={<ShopeeSalesSummaryPage />} />
-        <Route path="shopee/document-sync-status" element={<ShopeeDocumentSyncStatusPage />} />
+        <Route path={SHOPEE_DOCUMENT_STATUS.to} element={<ShopeeDocumentSyncStatusPage />} />
         <Route path="shopee/history" element={<ShopeeHistoryPage />} />
         <Route path="pharmcare" element={<Navigate to="/pharmcare/inbox" replace />} />
         <Route path="pharmcare/upload" element={<PharmCareUploadPage />} />
         <Route path="pharmcare/inbox" element={<PharmCareReportsPage />} />
         <Route path="pharmcare/history" element={<PharmCareHistoryPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      </Routes>}
     </div>
   );
 }
 
 export default function App() {
-  const [authState, setAuthState] = useState('checking');
+  const [role, setRole] = useState(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,12 +99,12 @@ export default function App() {
     getSession()
       .then((payload) => {
         if (!cancelled) {
-          setAuthState(payload?.authenticated ? 'authenticated' : 'anonymous');
+          setRole(payload?.authenticated ? payload.role || 'user' : null);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setAuthState('anonymous');
+          setRole(null);
         }
       });
 
@@ -107,21 +114,21 @@ export default function App() {
   }, []);
 
   async function handleLogout() {
-    setAuthState('checking');
+    setRole(undefined);
     try {
       await logout();
     } finally {
-      setAuthState('anonymous');
+      setRole(null);
     }
   }
 
-  if (authState === 'checking') {
+  if (role === undefined) {
     return null;
   }
 
-  if (authState === 'anonymous') {
-    return <LoginPage onLoginSuccess={() => setAuthState('authenticated')} />;
+  if (role === null) {
+    return <LoginPage onLoginSuccess={(session) => setRole(session?.role || 'user')} />;
   }
 
-  return <AuthenticatedApp onLogout={handleLogout} />;
+  return <AuthenticatedApp onLogout={handleLogout} role={role} />;
 }

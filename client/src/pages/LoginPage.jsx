@@ -19,8 +19,8 @@ export default function LoginPage({ onLoginSuccess }) {
     setStatus({ message: 'กำลังเข้าสู่ระบบ...', state: 'working' });
 
     try {
-      await login(username, password);
-      onLoginSuccess();
+      const session = await login(username, password);
+      onLoginSuccess(session);
     } catch (error) {
       setStatus({
         message: error?.message || 'เข้าสู่ระบบไม่สำเร็จ',
