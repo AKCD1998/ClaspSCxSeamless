@@ -91,7 +91,7 @@ export function useShopeeDocumentRange() {
       event.preventDefault();
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey || (!selecting && !event.shiftKey && clicked.row !== -1)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     const extending = range && (event.shiftKey || awaitingEnd);
     const start = extending ? range.start : clicked;

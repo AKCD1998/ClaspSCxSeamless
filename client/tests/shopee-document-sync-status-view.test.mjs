@@ -62,8 +62,8 @@ test('renders shop-document-date grid with exact sync meanings and evidence', as
   assert.match(html, /ยังไม่มีข้อมูลในเว็บ/u);
   assert.match(html, /sales_overview_20260909-20260909\.xlsx/u);
   assert.match(html, /ขาด 1 วัน/u);
-  assert.match(html, /href="\/shopee\/document-sync-status\?job=sc-bi-test"/u);
-  assert.match(html, /shop=sc-drug-store&amp;report=business-insights&amp;date=2026-09-08/u);
+  assert.match(html, /<button[^>]+aria-pressed="false"[^>]+class="shopee-sync-cell-button"/u);
+  assert.doesNotMatch(html, /href="\/shopee\/document-sync-status\?/u);
 });
 
 test('verified empty e-Tax dates show observation provenance without inventing a file', async () => {
@@ -78,7 +78,7 @@ test('verified empty e-Tax dates show observation provenance without inventing a
   assert.match(html, /ตรวจแล้ว: Shopee ไม่มีเอกสารวันที่นี้/u);
   assert.match(html, /ตรวจครบ · ไม่มีเอกสาร 1 วัน/u);
   assert.match(html, /dr-etax-empty-test/u);
-  assert.match(html, /href="\/shopee\/document-sync-status\?job=dr-etax-empty-test"/u);
+  assert.doesNotMatch(html, /href="\/shopee\/document-sync-status\?/u);
   assert.doesNotMatch(html, /ไฟล์: undefined|SHA-256: undefined/u);
 });
 test('verified e-Tax not-ready dates are pending instead of failed and show Shopee status', async () => {

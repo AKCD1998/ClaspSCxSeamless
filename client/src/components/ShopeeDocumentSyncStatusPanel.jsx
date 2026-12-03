@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { getShopeeDocumentSyncStatus } from '../services/api.js';
 import ShopeeDocumentBatchDialog from './ShopeeDocumentBatchDialog.jsx';
 import { collectDocumentRange, documentRangeBounds, rangeIncludes } from './shopeeDocumentRange.js';
@@ -87,24 +86,13 @@ function evidenceTitle(cell) {
   ].join('\n');
 }
 
-function StatusCell({ cell, row, rowIndex, dayIndex, selected, selecting }) {
+function StatusCell({ cell, row, rowIndex, dayIndex, selected }) {
   const meta = cellMeta(cell);
-  const jobId = cell.evidence?.jobId;
-  const params = new URLSearchParams(jobId ? { job: jobId } : {
-    shop: row.shopCode, report: row.reportType, date: cell.date,
-  });
   const label = `${row.shopName} ${row.label} ${formatDate(cell.date, { long: true, year: true })} ${meta.label}`;
   return (
     <td className="shopee-sync-cell" data-range-day={dayIndex} data-range-row={rowIndex}
       data-range-selected={selected || undefined} data-state={cell.status} title={evidenceTitle(cell)}>
-      {selecting ? (
-        <button aria-label={label} aria-pressed={selected} className="shopee-sync-cell-link" type="button">{meta.icon}</button>
-      ) : (
-        <Link aria-label={label} className="shopee-sync-cell-link" draggable={false}
-          state={jobId ? undefined : { cell, label: row.label, shopName: row.shopName }} to={`?${params}`}>
-          {meta.icon}
-        </Link>
-      )}
+      <button aria-label={label} aria-pressed={selected} className="shopee-sync-cell-button" type="button">{meta.icon}</button>
     </td>
   );
 }
@@ -136,6 +124,10 @@ export function ShopeeDocumentSyncStatusView({
   const { documents, unavailable, dates } = useMemo(
     () => collectDocumentRange(visibleRows, data?.dates || [], bounds), [bounds, data, visibleRows],
   );
+  const singleCell = bounds && range.start.row >= 0 && bounds.firstRow === bounds.lastRow && dates.length === 1
+    ? visibleRows[bounds.firstRow]?.cells[bounds.firstDay] : null;
+  const unavailableLabel = singleCell && !documents.length
+    ? cellMeta(singleCell).label : unavailable ? `ไม่มีไฟล์หรือยังไม่พร้อม ${unavailable} ช่อง` : '';
   const dateLabel = dates.length > 1
     ? `${formatDate(dates.at(-1), { long: true, year: true })} – ${formatDate(dates[0], { long: true, year: true })}`
     : formatDate(dates[0], { long: true, year: true });
@@ -209,13 +201,13 @@ export function ShopeeDocumentSyncStatusView({
               </button>
               <p id="shopee-sync-scroll-hint">
                 {selecting ? (awaitingEnd ? 'เลือกวันหรือช่องปลายช่วง' : 'เลือกวันหรือช่องเริ่มต้น แล้วเลือกปลายช่วง')
-                  : 'ลากที่หัววันที่เพื่อเลือกทุกแถว หรือลากในตารางเพื่อเลือกเฉพาะแถวที่ต้องการ'}
+                  : 'คลิกช่องเพื่อเลือกเอกสารเดียว หรือลากที่หัววันที่หรือในตารางเพื่อเลือกหลายเอกสาร'}
               </p>
             </div>
             <div className="shopee-sync-range-result">
               <div aria-live="polite" className="shopee-sync-range-summary">
                 <strong>{bounds ? `${documents.length} เอกสาร` : 'ยังไม่ได้เลือกช่วง'}</strong>
-                {bounds && <span>{dateLabel}{unavailable ? ` · ไม่มีไฟล์หรือยังไม่พร้อม ${unavailable} ช่อง` : ''}</span>}
+                {bounds && <span>{dateLabel}{unavailableLabel ? ` · ${unavailableLabel}` : ''}</span>}
               </div>
               <div className="shopee-sync-range-actions">
                 <button className="shopee-sync-action" data-primary disabled={!documents.length} onClick={() => openBatch('preview')} type="button">เปิดพรีวิวชุด</button>
@@ -267,7 +259,7 @@ export function ShopeeDocumentSyncStatusView({
                     </td>
                     {row.cells.map((cell, dayIndex) => (
                       <StatusCell cell={cell} dayIndex={dayIndex} key={cell.date} row={row} rowIndex={rowIndex}
-                        selected={rangeIncludes(bounds, rowIndex, dayIndex)} selecting={selecting} />
+                        selected={rangeIncludes(bounds, rowIndex, dayIndex)} />
                     ))}
                   </tr>
                 ))}
@@ -282,7 +274,7 @@ export function ShopeeDocumentSyncStatusView({
             <span><b>{OUTSIDE_WINDOW_META.icon}</b> {OUTSIDE_WINDOW_META.label}</span>
           </div>
           <p className="shopee-sync-note">
-            กดไอคอนเพื่อดูรายละเอียดและเปิดไฟล์ที่มีในคลัง
+            เลือกช่องแล้วใช้ปุ่มพรีวิว ดาวน์โหลด หรือพิมพ์เหนือตาราง
             {data.dailyScheduleTime && data.dailySlaTime
               ? ` · รายงานรายวันเริ่มเวลา ${data.dailyScheduleTime} น. และจะแสดงว่าขาดเมื่อเลย ${data.dailySlaTime} น.`
               : ''}
