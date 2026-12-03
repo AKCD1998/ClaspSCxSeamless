@@ -2761,7 +2761,45 @@ html:has(.shopee-document-sync-shell) {
 
 .shopee-sync-cell {
   font-size: 1.05rem;
-  cursor: help;
+}
+
+.shopee-sync-cell-link {
+  display: grid;
+  min-width: 2rem;
+  min-height: 2rem;
+  place-items: center;
+  color: inherit;
+  border-radius: .35rem;
+  text-decoration: none;
+}
+
+.shopee-sync-cell-link:hover,
+.shopee-sync-cell-link:focus-visible { outline: 2px solid currentColor; }
+
+.shopee-document-detail { min-width: 0; overflow-wrap: anywhere; }
+.shopee-document-detail a { color: inherit; text-underline-offset: .18em; }
+.shopee-document-detail h2 { margin: 1rem 0 .5rem; }
+.shopee-document-meta { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
+.shopee-document-meta dt { color: var(--muted); font-size: .88rem; }
+.shopee-document-meta dd { margin: .2rem 0 0; }
+.shopee-document-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .75rem 0; }
+.shopee-document-actions label { max-width: 100%; }
+.shopee-document-actions select { max-width: 100%; }
+.shopee-document-pdf { width: 100%; height: clamp(24rem, 68vh, 62rem); border: 1px solid var(--border); }
+.shopee-document-sheet { overflow: auto; max-height: 70vh; }
+.shopee-document-sheet table { border-collapse: collapse; width: 100%; }
+.shopee-document-sheet td { border: 1px solid var(--border); padding: .35rem .45rem; white-space: nowrap; }
+.shopee-document-print-heading { display: none; }
+
+@media print {
+  body:has(.shopee-document-sheet) * { visibility: hidden; }
+  body .shopee-document-sheet,
+  body .shopee-document-sheet * { visibility: visible; }
+  body .shopee-document-sheet { position: absolute; inset: 0; overflow: visible; max-height: none; color: #000; }
+  .shopee-document-sheet table { table-layout: fixed; font-size: 8pt; }
+  .shopee-document-sheet td { border-color: #aaa; padding: 2pt; white-space: normal; overflow-wrap: anywhere; }
+  .shopee-document-sheet tr { break-inside: avoid; }
+  .shopee-document-print-heading { display: block; }
 }
 
 .shopee-sync-cell[data-state="ingested"] { background: rgba(10, 95, 67, .12); }
