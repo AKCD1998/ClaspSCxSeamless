@@ -87,3 +87,11 @@ test('Shopee navigation includes the live email report route', async () => {
   assert.equal(shopee.items[4].label, 'สถานะเอกสาร Shopee');
   assert.equal(shopee.items[5].label, 'ชุดเอกสารบัญชี/ปริ้น');
 });
+
+test('document-only navigation provides just the Shopee document status link and logout', async () => {
+  const html = await renderNavBar({ documentsOnly: true });
+
+  assert.match(html, /href="\/shopee\/document-sync-status"/);
+  assert.equal((html.match(/<a /g) || []).length, 1);
+  assert.match(html, /ออกจากระบบ/);
+});
