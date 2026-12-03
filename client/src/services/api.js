@@ -325,7 +325,7 @@ function shopeeDocumentPath(jobId) {
 }
 
 export function getShopeeDocumentJob(jobId, signal) {
-  return requestJson(shopeeDocumentPath(jobId), { signal });
+  return requestJson(`${shopeeDocumentPath(jobId)}?preview=1`, { signal });
 }
 
 function shopeeDocumentFilePath(jobId, fields) {

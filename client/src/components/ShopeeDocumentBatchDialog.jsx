@@ -91,7 +91,7 @@ function BatchOutput({ allSheets, documents, mode }) {
     <div className="shopee-batch-progress" role="status">
       <strong>กำลังเตรียมเอกสารชุดนี้</strong>
       <progress aria-label="ความคืบหน้าการเตรียมเอกสาร" max={documents.length} value={progress.done} />
-      <span>เอกสารที่ {Math.min(progress.done + 1, documents.length)} จาก {documents.length}</span>
+      <span>เตรียมแล้ว {progress.done} จาก {documents.length} เอกสาร</span>
       {progress.filename && <small>{progress.filename}</small>}
     </div>
   );

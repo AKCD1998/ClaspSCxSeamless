@@ -3,6 +3,25 @@ import { batchPdfChapter, batchSheetChapter, buildShopeeBatchPrint } from './sho
 
 const MAX_ZIP_BYTES = 200 * 1024 * 1024;
 const MAX_PRINT_BYTES = 96 * 1024 * 1024;
+const DOCUMENT_CONCURRENCY = 3;
+
+async function* documentGroups(documents, signal, progress, prepare) {
+  let done = 0;
+  for (let start = 0; start < documents.length; start += DOCUMENT_CONCURRENCY) {
+    signal.throwIfAborted();
+    progress({ done, filename: documents[start].filename });
+    // Let the active group finish before the caller disposes shared resources.
+    const group = await Promise.allSettled(documents.slice(start, start + DOCUMENT_CONCURRENCY).map(async (document) => {
+      const result = await prepare(document, (filename) => progress({ done, filename }));
+      progress({ done: ++done, filename: document.filename });
+      return result;
+    }));
+    signal.throwIfAborted();
+    const failed = group.find(({ status }) => status === 'rejected');
+    if (failed) throw failed.reason;
+    yield group.map(({ value }) => value);
+  }
+}
 
 function archiveSegment(name) {
   const safe = String(name).replace(/[<>:"/\\|?*\x00-\x1f]/gu, '-').replace(/^[. ]+|[. ]+$/gu, '').slice(0, 180);
@@ -34,24 +53,28 @@ export async function downloadShopeeDocumentBatch(documents, signal, progress) {
     archive.add(entry);
     entry.push(content, true);
   }
+  async function load(document) {
+    try {
+      return { document, original: await fetchShopeeDocumentOriginal(document.jobId, signal) };
+    } catch (error) {
+      checkAccess(error, signal);
+      return { issue: `${documentName(document)} — ${error.message}` };
+    }
+  }
   try {
-    for (const [index, document] of documents.entries()) {
-      signal.throwIfAborted();
-      progress({ done: index, filename: document.filename });
-      let original;
-      try {
-        original = await fetchShopeeDocumentOriginal(document.jobId, signal);
-      } catch (error) {
-        checkAccess(error, signal);
-        issues.push(`${documentName(document)} — ${error.message}`);
-        continue;
+    for await (const group of documentGroups(documents, signal, progress, load)) {
+      for (const { document, original, issue } of group) {
+        if (issue) {
+          issues.push(issue);
+          continue;
+        }
+        bytes += original.size;
+        if (bytes > MAX_ZIP_BYTES) throw new Error('ไฟล์ชุดนี้มีขนาดเกิน 200 MB กรุณาแบ่งช่วงวันที่แล้วดาวน์โหลดทีละชุด');
+        const source = new Uint8Array(await original.arrayBuffer());
+        signal.throwIfAborted();
+        append(`${archiveSegment(document.shopCode)}/${archiveSegment(document.jobId)}/${archiveSegment(document.filename)}`, source);
+        included += 1;
       }
-      bytes += original.size;
-      if (bytes > MAX_ZIP_BYTES) throw new Error('ไฟล์ชุดนี้มีขนาดเกิน 200 MB กรุณาแบ่งช่วงวันที่แล้วดาวน์โหลดทีละชุด');
-      const source = new Uint8Array(await original.arrayBuffer());
-      signal.throwIfAborted();
-      append(`${archiveSegment(document.shopCode)}/${archiveSegment(document.jobId)}/${archiveSegment(document.filename)}`, source);
-      included += 1;
     }
     if (!included) return { issues, included };
     if (issues.length) append('รายการที่ดาวน์โหลดไม่ได้.txt', strToU8(`\uFEFF${issues.join('\r\n')}`));
@@ -70,19 +93,19 @@ function printableKind(filename) {
 }
 
 export async function prepareShopeePrintBatch(documents, signal, progress, allSheets = false) {
-  const issues = [];
-  const chapters = [];
-  const imageUrls = [];
-  const dispose = () => imageUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
+  const imageUrls = new Set();
+  const dispose = () => {
+    imageUrls.forEach((url) => URL.revokeObjectURL(url));
+    imageUrls.clear();
+  };
   let usedBytes = 0;
-  let included = 0;
   const sizeError = new Error('พรีวิวชุดนี้ใหญ่เกินกว่าที่เบราว์เซอร์จะจัดพิมพ์พร้อมกัน กรุณาเลือกช่วงวันที่สั้นลง');
   const reserve = (bytes) => {
     if (usedBytes + bytes > MAX_PRINT_BYTES) throw sizeError;
     usedBytes += bytes;
   };
 
-  async function addWorkbook(document, part) {
+  async function addWorkbook(document, part, { chapters, issues }) {
     const options = { mode: 'sheet', member: part.index };
     const first = await getShopeeDocumentPreview(document.jobId, { ...options, sheet: 0 }, signal);
     const count = allSheets ? first.sheets.length : 1;
@@ -108,56 +131,71 @@ export async function prepareShopeePrintBatch(documents, signal, progress, allSh
     }
   }
 
-  async function addPart(document, part) {
-    const rollback = { bytes: usedBytes, chapters: chapters.length, images: imageUrls.length };
+  async function addPart(document, part, output) {
+    const pages = [];
+    let imageBytes = 0;
     try {
       if (part.kind === 'pdf') {
         const blob = await fetchShopeeDocumentPdf(document.jobId, { mode: 'pdf', member: part.index }, signal);
         const { renderShopeePdfPages } = await import('./shopeeDocumentPdfPages.js');
         await renderShopeePdfPages(blob, signal, (image, page, landscape) => {
           reserve(image.size);
+          imageBytes += image.size;
           const url = URL.createObjectURL(image);
-          imageUrls.push(url);
-          chapters.push(batchPdfChapter(url, part.filename, page, landscape));
+          imageUrls.add(url);
+          pages.push({ url, html: batchPdfChapter(url, part.filename, page, landscape) });
         });
-      } else await addWorkbook(document, part);
+        output.chapters.push(...pages.map(({ html }) => html));
+      } else await addWorkbook(document, part, output);
     } catch (error) {
       checkAccess(error, signal);
       if (error === sizeError) throw error;
-      usedBytes = rollback.bytes;
-      chapters.length = rollback.chapters;
-      imageUrls.splice(rollback.images).forEach((url) => URL.revokeObjectURL(url));
-      issues.push(`${document.shopName} · ${part.filename} — ${error.message}`);
+      usedBytes -= imageBytes;
+      for (const { url } of pages) {
+        imageUrls.delete(url);
+        URL.revokeObjectURL(url);
+      }
+      output.issues.push(`${document.shopName} · ${part.filename} — ${error.message}`);
     }
   }
 
-  try {
-    for (const [index, document] of documents.entries()) {
-      signal.throwIfAborted();
-      progress({ done: index, filename: document.filename });
-      const before = chapters.length;
-      if (/\.zip$/iu.test(document.filename)) {
-        let members;
-        try {
-          ({ members } = await getShopeeDocumentPreview(document.jobId, { mode: 'members' }, signal));
-        } catch (error) {
-          checkAccess(error, signal);
-          issues.push(`${documentName(document)} — ${error.message}`);
-          continue;
-        }
-        for (const part of members) {
-          if (part.canPreview) await addPart(document, part);
-          else issues.push(`${document.shopName} · ${part.filename} — ไฟล์ใน ZIP เปิดพิมพ์ไม่ได้`);
-        }
-        if (!members.length) issues.push(`${documentName(document)} — ไม่มีไฟล์สำหรับพิมพ์ใน ZIP`);
-      } else {
-        const kind = printableKind(document.filename);
-        if (kind) await addPart(document, { kind, filename: document.filename });
-        else issues.push(`${documentName(document)} — รูปแบบไฟล์นี้เปิดพิมพ์ไม่ได้`);
+  async function prepareDocument(document, report) {
+    const output = { issues: [], chapters: [] };
+    if (/\.zip$/iu.test(document.filename)) {
+      let members;
+      try {
+        ({ members } = await getShopeeDocumentPreview(document.jobId, { mode: 'members' }, signal));
+      } catch (error) {
+        checkAccess(error, signal);
+        output.issues.push(`${documentName(document)} — ${error.message}`);
+        return output;
       }
-      if (chapters.length > before) included += 1;
+      for (const part of members) {
+        if (part.canPreview) {
+          report(part.filename);
+          await addPart(document, part, output);
+        } else output.issues.push(`${document.shopName} · ${part.filename} — ไฟล์ใน ZIP เปิดพิมพ์ไม่ได้`);
+      }
+      if (!members.length) output.issues.push(`${documentName(document)} — ไม่มีไฟล์สำหรับพิมพ์ใน ZIP`);
+    } else {
+      const kind = printableKind(document.filename);
+      if (kind) await addPart(document, { kind, filename: document.filename }, output);
+      else output.issues.push(`${documentName(document)} — รูปแบบไฟล์นี้เปิดพิมพ์ไม่ได้`);
     }
-    signal.throwIfAborted();
+    return output;
+  }
+
+  try {
+    const chapters = [];
+    const issues = [];
+    let included = 0;
+    for await (const group of documentGroups(documents, signal, progress, prepareDocument)) {
+      for (const document of group) {
+        if (document.chapters.length) included += 1;
+        chapters.push(...document.chapters);
+        issues.push(...document.issues);
+      }
+    }
     const file = included ? new Blob([buildShopeeBatchPrint(chapters)], { type: 'text/html;charset=utf-8' }) : null;
     return { file, included, issues, dispose };
   } catch (error) {
