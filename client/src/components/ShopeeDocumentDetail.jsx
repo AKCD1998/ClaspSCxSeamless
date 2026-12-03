@@ -8,6 +8,7 @@ import {
   getShopeeDocumentSyncStatus,
 } from '../services/api.js';
 import { cellMeta, formatDate, formatTime } from './ShopeeDocumentSyncStatusPanel.jsx';
+import { buildShopeeSheetPrint } from './shopeeSheetPrint.js';
 
 function useDocumentRequest(load, deps) {
   const [result, setResult] = useState({});
@@ -67,18 +68,40 @@ function PdfPreview({ jobId, member, mode, filename }) {
   );
 }
 
-function SheetGrid({ filename, rows, sheetName }) {
+function PrintableSheet({ filename, sheetName, data, title, context }) {
+  const [url, setUrl] = useState('');
+  const [readyUrl, setReadyUrl] = useState(null);
+  const frame = useRef(null);
+  useEffect(() => {
+    const html = buildShopeeSheetPrint({ ...data, filename, sheetName, title, context });
+    const objectUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [data, filename, sheetName, title, context]);
+
+  function printSheet() {
+    try {
+      frame.current.contentWindow.focus();
+      frame.current.contentWindow.print();
+    } catch {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  if (!url) return <p role="status">กำลังจัดหน้าพิมพ์…</p>;
   return (
-    <section aria-label="พรีวิว Excel" className="shopee-document-sheet" tabIndex={0}>
-      <p className="shopee-document-print-heading">{filename} · {sheetName}</p>
-      <table><tbody>{rows.map((row, rowIndex) => (
-        <tr key={rowIndex}>{row.map((value, columnIndex) => <td key={columnIndex}>{value}</td>)}</tr>
-      ))}</tbody></table>
-    </section>
+    <>
+      <div className="shopee-document-actions">
+        <button className="secondary" disabled={readyUrl !== url} onClick={printSheet} type="button">พิมพ์ชีตนี้</button>
+        <a href={url} rel="noreferrer" target="_blank">เปิดหน้าพิมพ์ในแท็บใหม่</a>
+      </div>
+      <iframe className="shopee-document-workbook" onLoad={() => setReadyUrl(url)} ref={frame}
+        sandbox="allow-same-origin allow-modals" src={url} title={`พรีวิว Excel · ${sheetName}`} />
+    </>
   );
 }
 
-function SheetPreview({ jobId, member, filename }) {
+function SheetPreview({ jobId, member, filename, title, context }) {
   const [sheet, setSheet] = useState(0);
   const [names, setNames] = useState([]);
   const result = useDocumentRequest(async (signal) => {
@@ -93,19 +116,18 @@ function SheetPreview({ jobId, member, filename }) {
         {names.length > 0 && <label>ชีต <select value={sheet} onChange={(event) => setSheet(Number(event.target.value))}>
           {names.map((name, index) => <option key={name} value={index}>{name}</option>)}
         </select></label>}
-        {data?.rows.length > 0 && <button className="secondary" onClick={() => window.print()} type="button">พิมพ์ตารางพรีวิว</button>}
       </div>
       {!data ? <RequestStatus result={result} /> : data.rows.length ? (
         <>
-          {data.truncated && <p>แสดงสูงสุด 200 แถวและ 35 คอลัมน์ต่อชีต ดาวน์โหลดไฟล์ Excel เพื่อดูและพิมพ์ข้อมูลครบ</p>}
-          <SheetGrid filename={filename} rows={data.rows} sheetName={names[sheet]} />
+          {data.truncated && <p>แสดงสูงสุด {data.limits?.rows ?? 200} แถวและ {data.limits?.columns ?? 35} คอลัมน์ต่อชีต ดาวน์โหลดไฟล์ Excel เพื่อดูและพิมพ์ข้อมูลครบ</p>}
+          <PrintableSheet context={context} data={data} filename={filename} sheetName={names[sheet]} title={title} />
         </>
       ) : <p>ชีตนี้ไม่มีข้อมูล</p>}
     </>
   );
 }
 
-function ZipPreview({ jobId }) {
+function ZipPreview({ jobId, title, context }) {
   const result = useDocumentRequest((signal) => getShopeeDocumentPreview(jobId, { mode: 'members' }, signal), [jobId]);
   const [member, setMember] = useState(null);
   if (!result.data) return <RequestStatus result={result} />;
@@ -122,7 +144,7 @@ function ZipPreview({ jobId }) {
       </div>
       {selected.kind === 'pdf' ? (
         <PdfPreview filename={selected.filename} jobId={jobId} key={selected.index} member={selected.index} mode="pdf" />
-      ) : <SheetPreview filename={selected.filename} jobId={jobId} key={selected.index} member={selected.index} />}
+      ) : <SheetPreview context={context} filename={selected.filename} jobId={jobId} key={selected.index} member={selected.index} title={title} />}
     </>
   );
 }
@@ -135,10 +157,12 @@ function JobDocument({ jobId }) {
   const meta = cellMeta({ status, evidence: job });
   const dateFrom = formatDate(job.dateFrom, { long: true, year: true });
   const dateTo = formatDate(job.dateTo, { long: true, year: true });
+  const title = job.reportLabel || job.reportType;
+  const context = `${job.shopName} · ${dateFrom === dateTo ? dateFrom : `${dateFrom} ถึง ${dateTo}`}`;
   return (
     <>
-      <h2>{job.reportLabel || job.reportType}</h2>
-      <p>{job.shopName} · {dateFrom === dateTo ? dateFrom : `${dateFrom} ถึง ${dateTo}`}</p>
+      <h2>{title}</h2>
+      <p>{context}</p>
       <p role="status">{meta.icon} {meta.label}</p>
       <dl className="shopee-document-meta">
         {job.sourceFilename && <div><dt>ไฟล์ต้นฉบับ</dt><dd>{job.sourceFilename}</dd></div>}
@@ -156,8 +180,8 @@ function JobDocument({ jobId }) {
           {(job.file.kind === 'pdf' || job.file.printPdf) && (
             <PdfPreview filename={job.sourceFilename} jobId={jobId} mode={job.file.kind === 'pdf' ? 'pdf' : 'print'} />
           )}
-          {job.file.kind === 'sheet' && !job.file.printPdf && <SheetPreview filename={job.sourceFilename} jobId={jobId} />}
-          {job.file.kind === 'zip' && <ZipPreview jobId={jobId} />}
+          {job.file.kind === 'sheet' && !job.file.printPdf && <SheetPreview context={context} filename={job.sourceFilename} jobId={jobId} title={title} />}
+          {job.file.kind === 'zip' && <ZipPreview context={context} jobId={jobId} title={title} />}
         </>
       ) : job.archiveUnavailable ? (
         <>
