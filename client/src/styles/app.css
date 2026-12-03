@@ -2551,9 +2551,9 @@ a.history-view-button.secondary:hover {
 
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
-  body * { visibility: hidden !important; }
-  .accounting-income-preview-backdrop,
-  .accounting-income-preview-backdrop * { visibility: visible !important; }
+  body:has(.accounting-income-preview-backdrop) * { visibility: hidden !important; }
+  body .accounting-income-preview-backdrop,
+  body .accounting-income-preview-backdrop * { visibility: visible !important; }
   .accounting-income-preview-backdrop { position: absolute; inset: 0; display: block; padding: 0; background: #fff; }
   .accounting-income-preview-dialog { display: block; width: 100%; max-height: none; overflow: visible; border: 0; border-radius: 0; box-shadow: none; }
   .accounting-income-preview-toolbar { display: none; }
@@ -2785,22 +2785,9 @@ html:has(.shopee-document-sync-shell) {
 .shopee-document-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .75rem 0; }
 .shopee-document-actions label { max-width: 100%; }
 .shopee-document-actions select { max-width: 100%; }
-.shopee-document-pdf { width: 100%; height: clamp(24rem, 68vh, 62rem); border: 1px solid var(--border); }
-.shopee-document-sheet { overflow: auto; max-height: 70vh; }
-.shopee-document-sheet table { border-collapse: collapse; width: 100%; }
-.shopee-document-sheet td { border: 1px solid var(--border); padding: .35rem .45rem; white-space: nowrap; }
-.shopee-document-print-heading { display: none; }
-
-@media print {
-  body:has(.shopee-document-sheet) * { visibility: hidden; }
-  body .shopee-document-sheet,
-  body .shopee-document-sheet * { visibility: visible; }
-  body .shopee-document-sheet { position: absolute; inset: 0; overflow: visible; max-height: none; color: #000; }
-  .shopee-document-sheet table { table-layout: fixed; font-size: 8pt; }
-  .shopee-document-sheet td { border-color: #aaa; padding: 2pt; white-space: normal; overflow-wrap: anywhere; }
-  .shopee-document-sheet tr { break-inside: avoid; }
-  .shopee-document-print-heading { display: block; }
-}
+.shopee-document-pdf,
+.shopee-document-workbook { width: 100%; height: clamp(24rem, 68vh, 62rem); border: 1px solid var(--border); }
+.shopee-document-workbook { background: #fff; }
 
 .shopee-sync-cell[data-state="ingested"] { background: rgba(10, 95, 67, .12); }
 .shopee-sync-cell[data-state="missing"] { background: rgba(163, 49, 36, .1); }
