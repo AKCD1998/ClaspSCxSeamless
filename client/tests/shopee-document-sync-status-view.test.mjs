@@ -3,12 +3,17 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
-import { renderToString } from 'react-dom/server';
+import { renderToString as render } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
 let vite;
+
+function renderToString(element) {
+  return render(React.createElement(MemoryRouter, { initialEntries: ['/shopee/document-sync-status'] }, element));
+}
 
 test.before(async () => {
   vite = await createServer({ root: clientRoot, logLevel: 'silent', server: { middlewareMode: true }, appType: 'custom' });
@@ -20,7 +25,7 @@ const cells = [
   { date: '2026-09-09', status: 'ingested', evidence: {
     dateFrom: '2026-09-09', dateTo: '2026-09-09',
     importedAt: '2026-09-10T02:10:00.000Z', observedAt: '2026-09-10T02:00:00.000Z',
-    sourceFilename: 'sales_overview_20260909-20260909.xlsx', sourceSha256: 'a'.repeat(64),
+    jobId: 'sc-bi-test', sourceFilename: 'sales_overview_20260909-20260909.xlsx', sourceSha256: 'a'.repeat(64),
   } },
   { date: '2026-09-08', status: 'missing' },
 ];
@@ -57,6 +62,8 @@ test('renders shop-document-date grid with exact sync meanings and evidence', as
   assert.match(html, /ยังไม่มีข้อมูลในเว็บ/u);
   assert.match(html, /sales_overview_20260909-20260909\.xlsx/u);
   assert.match(html, /ขาด 1 วัน/u);
+  assert.match(html, /href="\/shopee\/document-sync-status\?job=sc-bi-test"/u);
+  assert.match(html, /shop=sc-drug-store&amp;report=business-insights&amp;date=2026-09-08/u);
 });
 
 test('verified empty e-Tax dates show observation provenance without inventing a file', async () => {
@@ -71,6 +78,7 @@ test('verified empty e-Tax dates show observation provenance without inventing a
   assert.match(html, /ตรวจแล้ว: Shopee ไม่มีเอกสารวันที่นี้/u);
   assert.match(html, /ตรวจครบ · ไม่มีเอกสาร 1 วัน/u);
   assert.match(html, /dr-etax-empty-test/u);
+  assert.match(html, /href="\/shopee\/document-sync-status\?job=dr-etax-empty-test"/u);
   assert.doesNotMatch(html, /ไฟล์: undefined|SHA-256: undefined/u);
 });
 test('verified e-Tax not-ready dates are pending instead of failed and show Shopee status', async () => {

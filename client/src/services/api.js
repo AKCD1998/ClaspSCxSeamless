@@ -315,9 +315,43 @@ export async function getShopeeAdaSmartCopy(filters = {}) {
   return requestJson(`/app/shopee/orders/sales-summary/adasmart-copy?${params.toString()}`);
 }
 
-export async function getShopeeDocumentSyncStatus(days = 14) {
+export async function getShopeeDocumentSyncStatus(days = 14, signal) {
   const params = new URLSearchParams({ days: String(days) });
-  return requestJson(`/app/shopee/document-sync-status?${params.toString()}`);
+  return requestJson(`/app/shopee/document-sync-status?${params.toString()}`, { signal });
+}
+
+function shopeeDocumentPath(jobId) {
+  return `/app/shopee/document-sync-status/jobs/${encodeURIComponent(jobId)}`;
+}
+
+export function getShopeeDocumentJob(jobId, signal) {
+  return requestJson(shopeeDocumentPath(jobId), { signal });
+}
+
+function shopeeDocumentFilePath(jobId, fields) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(fields)) {
+    if (value != null) params.set(key, value);
+  }
+  return `${shopeeDocumentPath(jobId)}/file?${params}`;
+}
+
+export function getShopeeDocumentPreview(jobId, fields, signal) {
+  return requestJson(shopeeDocumentFilePath(jobId, fields), { signal });
+}
+
+export function getShopeeDocumentDownloadUrl(jobId, member) {
+  return `${API_BASE_URL}${shopeeDocumentFilePath(jobId, { member, mode: 'download' })}`;
+}
+
+export async function fetchShopeeDocumentPdf(jobId, { mode, member }, signal) {
+  const response = await fetch(`${API_BASE_URL}${shopeeDocumentFilePath(jobId, { mode, member })}`, {
+    credentials: 'include', signal,
+  });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
+    throw new Error('เปิดพรีวิว PDF ไม่สำเร็จ');
+  }
+  return response.blob();
 }
 
 export async function getShopeeSalesSummaryExcel(filters = {}) {

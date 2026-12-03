@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getShopeeDocumentSyncStatus } from '../services/api.js';
 
 const SHOP_OPTIONS = [
@@ -24,12 +25,12 @@ const STATUS_META = {
   unavailable: { icon: '⚪', label: 'Shopee ยังไม่เปิดให้ดาวน์โหลด' },
 };
 const OUTSIDE_WINDOW_META = { icon: '◷', label: 'ตรวจแล้ว: Shopee ไม่เปิดให้เลือกวันที่นี้ (นอกช่วงย้อนหลัง)' };
-function cellMeta(cell) {
+export function cellMeta(cell) {
   return cell.status === 'unavailable' && cell.evidence?.reasonCode === 'SHOPEE_ETAX_DATE_OUTSIDE_AVAILABLE_WINDOW'
     ? OUTSIDE_WINDOW_META : STATUS_META[cell.status] || STATUS_META.missing;
 }
 
-function formatDate(value, options = {}) {
+export function formatDate(value, options = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(value || '')) return '-';
   const date = new Date(`${value}T00:00:00.000Z`);
   return new Intl.DateTimeFormat('th-TH', {
@@ -40,7 +41,7 @@ function formatDate(value, options = {}) {
   }).format(date);
 }
 
-function formatTime(value) {
+export function formatTime(value) {
   if (!value) return '-';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
@@ -83,13 +84,22 @@ function evidenceTitle(cell) {
   ].join('\n');
 }
 
-function StatusCell({ cell }) {
+function StatusCell({ cell, row }) {
   const meta = cellMeta(cell);
+  const jobId = cell.evidence?.jobId;
+  const params = new URLSearchParams(jobId ? { job: jobId } : {
+    shop: row.shopCode, report: row.reportType, date: cell.date,
+  });
   return (
     <td className="shopee-sync-cell" data-state={cell.status} title={evidenceTitle(cell)}>
-      <span aria-label={`${formatDate(cell.date, { long: true, year: true })} ${meta.label}`} role="img">
+      <Link
+        aria-label={`${row.shopName} ${row.label} ${formatDate(cell.date, { long: true, year: true })} ${meta.label}`}
+        className="shopee-sync-cell-link"
+        state={jobId ? undefined : { cell, label: row.label, shopName: row.shopName }}
+        to={`?${params}`}
+      >
         {meta.icon}
-      </span>
+      </Link>
     </td>
   );
 }
@@ -204,7 +214,7 @@ export function ShopeeDocumentSyncStatusView({
                       <strong>{rowStatusLabel(row)}</strong>
                       <small>{row.latestCoveredDate ? `ถึง ${formatDate(row.latestCoveredDate, { long: true })}` : 'ยังไม่มีไฟล์'}</small>
                     </td>
-                    {row.cells.map((cell) => <StatusCell cell={cell} key={cell.date} />)}
+                    {row.cells.map((cell) => <StatusCell cell={cell} key={cell.date} row={row} />)}
                   </tr>
                 ))}
               </tbody>
@@ -218,7 +228,7 @@ export function ShopeeDocumentSyncStatusView({
             <span><b>{OUTSIDE_WINDOW_META.icon}</b> {OUTSIDE_WINDOW_META.label}</span>
           </div>
           <p className="shopee-sync-note">
-            วางเมาส์ที่แต่ละช่องเพื่อดูชื่อไฟล์ ช่วงวันที่ เวลานำเข้า และ SHA-256
+            กดไอคอนเพื่อดูรายละเอียดและเปิดไฟล์ที่มีในคลัง
             {data.dailyScheduleTime && data.dailySlaTime
               ? ` · รายงานรายวันเริ่มเวลา ${data.dailyScheduleTime} น. และจะแสดงว่าขาดเมื่อเลย ${data.dailySlaTime} น.`
               : ''}
