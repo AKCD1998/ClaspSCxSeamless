@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getShopeeClaims } from '../services/api.js';
 import { claimCopyModes, claimPaidSurplusRows, isStockClaimMode, prepareClaimCopy } from './shopeeClaimCopy.js';
@@ -123,12 +123,28 @@ function restoreReview() {
   }
 }
 
-function ClaimRowsTable({ headers, rows }) {
+const readyCopyLabels = {
+  'รหัส IC/SKU': 'คัดลอกรหัส IC/SKU',
+  'จำนวน': 'คัดลอกจำนวนสินค้า',
+  'ราคาต่อหน่วยรวม VAT': 'คัดลอกราคาต่อหน่วย',
+};
+
+function ClaimRowsTable({ headers, rows, copyLabels, onCopy, copying = false, copiedColumn }) {
+  const visibleColumns = headers.map((header, index) => ({ header, index }));
+  if (copyLabels) visibleColumns.sort((left, right) =>
+    Number(Boolean(copyLabels[right.header])) - Number(Boolean(copyLabels[left.header])));
   return <div className="history-table-wrap">
-    <table className="history-table">
-      <thead><tr>{headers.map(header => <th scope="col" key={header}>{header}</th>)}</tr></thead>
+    <table className={copyLabels ? 'history-table shopee-copy-table' : 'history-table'}>
+      <thead><tr>{visibleColumns.map(({ header }) => <th scope="col" key={header}>
+        <span>{header}</span>
+        {copyLabels?.[header] && <button type="button" className="secondary" aria-label={copyLabels[header]}
+          disabled={!onCopy || copying} data-copy-state={copiedColumn === header ? 'copied' : undefined}
+          onClick={() => onCopy(header)}>
+          {copiedColumn === header ? '✓ คัดลอกแล้ว' : copyLabels[header]}
+        </button>}
+      </th>)}</tr></thead>
       <tbody>{rows.map((row, index) => <tr key={index}>
-        {row.map((cell, column) => <td key={headers[column]}>{cell}</td>)}
+        {visibleColumns.map(column => <td key={column.header}>{row[column.index]}</td>)}
       </tr>)}</tbody>
     </table>
   </div>;
@@ -136,23 +152,36 @@ function ClaimRowsTable({ headers, rows }) {
 
 function ReadyClaimGroup({ entries, onRemove }) {
   const [feedback, setFeedback] = useState(null);
+  const [copying, setCopying] = useState(false);
+  const copyBusy = useRef(false);
   const table = toReadyClaimTable(entries);
 
-  async function copyTable() {
+  async function copyReady(column) {
+    const value = column ? table.columns[column] : table.tsv;
+    if (!value || copyBusy.current) return;
+    copyBusy.current = true;
+    setCopying(true);
     try {
-      await navigator.clipboard.writeText(table.tsv);
-      setFeedback({ message: 'คัดลอกตารางพร้อมเลขอ้างอิงแล้ว' });
+      await navigator.clipboard.writeText(value);
+      setFeedback({
+        copiedColumn: column,
+        message: column ? `คัดลอก${column}แล้ว · ${table.rows.length} แถว` : 'คัดลอกตารางพร้อมเลขอ้างอิงแล้ว',
+      });
     } catch {
-      setFeedback({ message: 'เลือกตารางด้านล่างแล้วกด Ctrl+C', manual: table.tsv });
+      setFeedback({ message: 'เลือกข้อความด้านล่างแล้วกด Ctrl+C', manual: value, label: column || 'ตารางพร้อมเลขอ้างอิง' });
+    } finally {
+      copyBusy.current = false;
+      setCopying(false);
     }
   }
 
   return <div className="shopee-claim-ready">
     <h5>พร้อมคัดลอก {table.rows.length} แถว</h5>
-    <ClaimRowsTable headers={table.headers} rows={table.rows} />
-    <button type="button" className="secondary" onClick={copyTable}>คัดลอกกลุ่มพร้อมเลขอ้างอิง</button>
+    <ClaimRowsTable headers={table.headers} rows={table.rows} copyLabels={readyCopyLabels}
+      onCopy={copyReady} copying={copying} copiedColumn={feedback?.copiedColumn} />
+    <button type="button" className="secondary" disabled={copying} onClick={() => copyReady()}>คัดลอกกลุ่มพร้อมเลขอ้างอิง</button>
     {feedback && <p role="status">{feedback.message}</p>}
-    {feedback?.manual && <textarea aria-label="ตารางพร้อมเลขอ้างอิง" readOnly value={feedback.manual}
+    {feedback?.manual && <textarea aria-label={feedback.label} readOnly value={feedback.manual}
       rows={5} onFocus={event => event.target.select()} />}
     {entries.map(entry => <details key={entry.itemKey}>
       <summary>ชุดคีย์ {entry.claimId} · {entry.sourceDoc}</summary>
@@ -162,7 +191,7 @@ function ReadyClaimGroup({ entries, onRemove }) {
   </div>;
 }
 
-function PendingClaimTable({ mode, items, onEdit }) {
+function PendingClaimTable({ mode, items, onEdit, showCopyHeads }) {
   const rows = items.flatMap(({ claim, action }) => {
     const priceRows = mode === 'sale' ? claimPaidSurplusRows(action) : [];
     const drafts = priceRows.length ? priceRows : [[action.sku, action.unit, action.quantity, null, action.amount]];
@@ -174,8 +203,13 @@ function PendingClaimTable({ mode, items, onEdit }) {
         : <button type="button" className="secondary" onClick={() => onEdit(claim, action)}>ตรวจรายการ</button>,
     ]);
   });
+  const copyLabels = showCopyHeads ? {
+    SKU: readyCopyLabels['รหัส IC/SKU'],
+    'จำนวน / หน่วย': readyCopyLabels['จำนวน'],
+    ...(mode === 'sale' ? { 'ราคาต่อหน่วย': readyCopyLabels['ราคาต่อหน่วยรวม VAT'] } : {}),
+  } : null;
   return <ClaimRowsTable headers={['เคส', 'สินค้า', 'SKU', 'จำนวน / หน่วย', 'ราคาต่อหน่วย', 'ยอด (บาท)',
-    'ที่มา', 'สิ่งที่ต้องตรวจ', 'จัดการ']} rows={rows} />;
+    'ที่มา', 'สิ่งที่ต้องตรวจ', 'จัดการ']} rows={rows} copyLabels={copyLabels} />;
 }
 
 export default function ShopeeClaimCopyPanel() {
@@ -273,7 +307,8 @@ export default function ShopeeClaimCopyPanel() {
           {group === 'credit' && <p>แยกตามใบกำกับเดิมและยอดลดที่ยืนยันแล้ว</p>}
           {entries.length > 0 && <ReadyClaimGroup key={JSON.stringify(entries.map(entry => [entry.itemKey, entry.plan.tsv]))}
             entries={entries} onRemove={key => setStaged(current => current.filter(entry => entry.itemKey !== key))} />}
-          {pending.length > 0 ? <PendingClaimTable mode={group} items={pending} onEdit={startEdit} />
+          {pending.length > 0 ? <PendingClaimTable mode={group} items={pending} onEdit={startEdit}
+            showCopyHeads={!entries.length && Object.hasOwn(claimCopyModes, group)} />
             : !entries.length && <p>ยังไม่มีรายการพร้อมคีย์ในกลุ่มนี้</p>}
           {isEditingGroup && <div className="shopee-claim-ready">
             <h5>ตรวจ {editing.claim.id} · {editing.claim.product}</h5>
