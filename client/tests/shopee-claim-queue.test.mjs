@@ -51,3 +51,34 @@ test('staging an approved case twice does not duplicate rows, and a competing ca
   assert.match(stageClaimPlan(repeated.entries, { ...edit, claimId: duplicate.id }, [sale, duplicate]).error, /ซ้ำ/);
   assert.match(stageClaimPlan([], edit, [{ ...sale, status: 'ปิดแล้ว' }]).error, /ยังไม่ผ่าน/);
 });
+
+test('group column copies follow the table row order and keep split prices for the same SKU', () => {
+  const fields = { orderRef: 'ORDER-A', sourceDoc: 'DOC-A', proof: 'EVIDENCE-A', reason: 'Surplus',
+    sku: '000123', unit: 'UNIT-A', quantity: '9', amount: '123.45', duplicateChecked: 'on',
+    paymentChecked: 'on', itemChecked: 'on' };
+  const first = prepareClaimCopy('sale', sale, fields);
+  const next = prepareClaimCopy('sale', credit, { ...fields, orderRef: 'ORDER-B', sourceDoc: 'DOC-B', quantity: '2', amount: '30.00' });
+  const table = toReadyClaimTable([
+    { claimId: sale.id, orderRef: first.orderRef, sourceDoc: first.sourceDoc, plan: first },
+    { claimId: credit.id, orderRef: next.orderRef, sourceDoc: next.sourceDoc, plan: next },
+  ]);
+  assert.deepEqual(table.columns, {
+    'รหัส IC/SKU': '000123\n000123\n000123',
+    'จำนวน': '6\n3\n2',
+    'ราคาต่อหน่วยรวม VAT': '13.72\n13.71\n15.00',
+  });
+  assert.equal(table.rows.length, 3);
+  assert.match(table.tsv, /CS-901\tORDER-B\tDOC-B/);
+});
+
+test('stock and credit copy codes and quantities without passing amounts as unit prices', () => {
+  const fields = { orderRef: 'ORDER-B', sourceDoc: 'DOC-B', proof: 'EVIDENCE-B', reason: 'Credit and receipt',
+    sku: '000123', unit: 'UNIT-A', quantity: '2', amount: '107.00', originalAmount: '214.00',
+    vat: '7.00', refundChecked: 'on', stockChecked: 'on', stockDocument: 'RETURN-TEST',
+    duplicateChecked: 'on', itemChecked: 'on' };
+  for (const mode of ['receive', 'credit']) {
+    const plan = prepareClaimCopy(mode, credit, fields);
+    const table = toReadyClaimTable([{ claimId: credit.id, orderRef: plan.orderRef, sourceDoc: plan.sourceDoc, plan }]);
+    assert.deepEqual(table.columns, { 'รหัส IC/SKU': '000123', 'จำนวน': '2' });
+  }
+});

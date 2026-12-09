@@ -87,5 +87,10 @@ export function toReadyClaimTable(entries) {
   const headers = ['เคส', 'ออเดอร์', 'เอกสารอ้างอิง', ...entries[0].plan.headers];
   const rows = entries.flatMap(({ claimId, orderRef, sourceDoc, plan }) =>
     plan.rows.map(row => [claimId, orderRef, sourceDoc, ...row]));
-  return { headers, rows, tsv: [headers, ...rows].map(row => row.join('\t')).join('\n') };
+  const columns = {};
+  for (const header of ['รหัส IC/SKU', 'จำนวน', 'ราคาต่อหน่วยรวม VAT']) {
+    const index = headers.indexOf(header);
+    if (index !== -1) columns[header] = rows.map(row => String(row[index])).join('\n');
+  }
+  return { headers, rows, columns, tsv: [headers, ...rows].map(row => row.join('\t')).join('\n') };
 }
