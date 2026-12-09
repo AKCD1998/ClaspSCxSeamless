@@ -149,7 +149,7 @@ export default function PharmCareMessageDetail({ row, detail, isAdmin, status, o
                   <li key={attachment.id} className="pharmcare-detail-item">
                     {attachment.id ? (
                       <button
-                        className="pharmcare-preview-link"
+                        className="action-card action-card--compact"
                         onClick={() =>
                           onOpenPreview?.({ id: attachment.id, filename: attachment.originalFilename })
                         }

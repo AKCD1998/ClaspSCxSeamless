@@ -11,6 +11,7 @@ import PharmCareUploadPage from './pages/PharmCareUploadPage.jsx';
 import ShopeeHistoryPage from './pages/ShopeeHistoryPage.jsx';
 import ShopeeOrdersPage from './pages/ShopeeOrdersPage.jsx';
 import ShopeeReportsPage from './pages/ShopeeReportsPage.jsx';
+import ShopeeClaimsPage from './pages/ShopeeClaimsPage.jsx';
 import ShopeeSalesSummaryPage from './pages/ShopeeSalesSummaryPage.jsx';
 import ShopeeDocumentSyncStatusPage from './pages/ShopeeDocumentSyncStatusPage.jsx';
 import ShopeeUploadPage from './pages/ShopeeUploadPage.jsx';
@@ -76,6 +77,7 @@ function AuthenticatedApp({ onLogout, role }) {
         <Route path="shopee" element={<Navigate to="/shopee/upload" replace />} />
         <Route path="shopee/upload" element={<ShopeeUploadPage />} />
         <Route path="shopee/inbox" element={<ShopeeReportsPage />} />
+        <Route path="shopee/claims" element={<ShopeeClaimsPage />} />
         <Route path="shopee/orders" element={<ShopeeOrdersPage />} />
         <Route path="shopee/sales-summary" element={<ShopeeSalesSummaryPage />} />
         <Route path={SHOPEE_DOCUMENT_STATUS.to} element={<ShopeeDocumentSyncStatusPage />} />

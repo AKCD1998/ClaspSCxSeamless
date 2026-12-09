@@ -64,7 +64,7 @@ test('navbar hides the color mode toggle when no handler is provided', async () 
   assert.match(html, /ออกจากระบบ/);
 });
 
-test('Shopee navigation includes the live email report route', async () => {
+test('Shopee navigation includes the live email report and claims routes', async () => {
   const { NAV_GROUPS } = await vite.ssrLoadModule('/src/components/TopNavBar.jsx');
   const shopee = NAV_GROUPS.find((group) => group.key === 'shopee');
 
@@ -74,6 +74,7 @@ test('Shopee navigation includes the live email report route', async () => {
     [
       '/shopee/upload',
       '/shopee/inbox',
+      '/shopee/claims',
       '/shopee/orders',
       '/shopee/sales-summary',
       '/shopee/document-sync-status',
@@ -82,10 +83,11 @@ test('Shopee navigation includes the live email report route', async () => {
     ],
   );
   assert.equal(shopee.items[1].label, 'รายงานอีเมล์จาก Shopee');
-  assert.equal(shopee.items[2].label, 'ไทม์ไลน์คำสั่งซื้อ');
-  assert.equal(shopee.items[3].label, 'สรุปยอดขายสินค้า');
-  assert.equal(shopee.items[4].label, 'สถานะเอกสาร Shopee');
-  assert.equal(shopee.items[5].label, 'ชุดเอกสารบัญชี/ปริ้น');
+  assert.equal(shopee.items[2].label, 'ศูนย์เคลม');
+  assert.equal(shopee.items[3].label, 'ไทม์ไลน์คำสั่งซื้อ');
+  assert.equal(shopee.items[4].label, 'สรุปยอดขายสินค้า');
+  assert.equal(shopee.items[5].label, 'สถานะเอกสาร Shopee');
+  assert.equal(shopee.items[6].label, 'ชุดเอกสารบัญชี/ปริ้น');
 });
 
 test('document-only navigation provides just the Shopee document status link and logout', async () => {

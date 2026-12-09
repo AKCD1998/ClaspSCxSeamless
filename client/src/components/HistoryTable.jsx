@@ -89,7 +89,7 @@ export default function HistoryTable({ busyRecordId, onPrintAction, onRequestPri
               </td>
               <td>
                 {getHistoryDocumentUrl(record) ? (
-                  <a href={getHistoryDocumentUrl(record)} target="_blank" rel="noopener noreferrer">
+                  <a className="action-card action-card--compact" href={getHistoryDocumentUrl(record)} target="_blank" rel="noopener noreferrer">
                     เปิดไฟล์
                   </a>
                 ) : (

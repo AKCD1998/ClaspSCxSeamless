@@ -180,7 +180,7 @@ export default function PharmCareInboxView({
               <tr>
                 <th aria-sort={filters.order === 'asc' ? 'ascending' : 'descending'}>
                   <button
-                    className="pharmcare-sort-toggle"
+                    className="action-card action-card--compact"
                     onClick={onToggleOrder}
                     title={
                       filters.order === 'asc'
@@ -276,7 +276,7 @@ function MessageRow({
         <td>
           {document.attachmentId && document.attachmentFilename ? (
             <button
-              className="pharmcare-preview-link"
+              className="action-card action-card--compact"
               onClick={() =>
                 onOpenAttachmentPreview({
                   id: document.attachmentId,

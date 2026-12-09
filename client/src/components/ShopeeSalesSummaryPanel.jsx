@@ -189,7 +189,7 @@ function SellerVoucherRestorationEvidence({ shop }) {
             ตรวจหลักฐาน {formatSalesOrderDate(campaign.sourceObservedAt)} ({campaign.sourceObservedPrecision === 'date' ? 'ความละเอียดระดับวัน' : 'เวลาที่บันทึก'})
           </small>
           <small className="shopee-source-evidence">
-            <a href={campaign.sourceUrl} target="_blank" rel="noreferrer">เปิดหลักฐาน Seller Centre</a>
+            <a className="action-card action-card--compact" href={campaign.sourceUrl} target="_blank" rel="noreferrer">เปิดหลักฐาน Seller Centre</a>
             {' · '}{campaign.sourceNotes}
           </small>
         </div>

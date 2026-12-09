@@ -268,7 +268,7 @@ export default function ShopeeDocumentDetail({ jobId, date, report, shop, snapsh
   return (
     <div className="shopee-document-detail-page">
       {!embedded && <nav aria-label="นำทางเอกสาร">
-        <Link className="shopee-document-button shopee-document-back" to="/shopee/document-sync-status">
+        <Link className="shopee-document-button shopee-document-back pressable" to="/shopee/document-sync-status">
           <span aria-hidden="true">←</span>กลับหน้าสถานะ
         </Link>
       </nav>}

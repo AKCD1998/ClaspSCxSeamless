@@ -258,6 +258,19 @@ export async function getShopeeEmailInbox(filters = {}) {
   return requestJson(`/app/shopee/inbox${query ? `?${query}` : ''}`);
 }
 
+export function getShopeeClaims(signal) {
+  return requestJson('/app/shopee/claims', { signal });
+}
+
+export function getShopeeClaim(id, signal) {
+  return requestJson(`/app/shopee/claims/${encodeURIComponent(id)}`, { signal });
+}
+
+export function saveShopeeClaim(values, id) {
+  const path = id ? `/app/shopee/claims/${encodeURIComponent(id)}/events` : '/app/shopee/claims';
+  return requestJson(path, { method: 'POST', body: JSON.stringify(values) });
+}
+
 export async function getShopeeOrders(filters = {}) {
   const params = new URLSearchParams();
 
