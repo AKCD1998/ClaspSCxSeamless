@@ -673,7 +673,10 @@ export default function ShopeeSalesSummaryPanel() {
   const today = getBangkokTodayString();
   const [filters, setFilters] = useState({ endDate: today, shopCode: 'all', startDate: today });
   const [submittedFilters, setSubmittedFilters] = useState(filters);
-  const [viewMode, setViewMode] = useState('products');
+  const [viewMode, setViewMode] = useState(() => (
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'claims'
+      ? 'claims' : 'products'
+  ));
   const [refresh, setRefresh] = useState(0);
   const [copyPlan, setCopyPlan] = useState(null);
   const [copyError, setCopyError] = useState('');
