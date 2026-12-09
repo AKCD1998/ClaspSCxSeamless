@@ -18,6 +18,18 @@ function parseCents(value) {
 
 const money = cents => (cents / 100).toFixed(2);
 
+export function claimPaidSurplusRows({ sku, unit, quantity, amount }) {
+  const count = Number(quantity);
+  const total = parseCents(amount);
+  if (!sku || !unit || !Number.isSafeInteger(count) || count < 1 || total == null || total < count) return [];
+  const price = Math.floor(total / count);
+  const remainder = total % count;
+  return [
+    ...(remainder ? [[sku, unit, remainder, money(price + 1), money(remainder * (price + 1))]] : []),
+    [sku, unit, count - remainder, money(price), money((count - remainder) * price)],
+  ];
+}
+
 function safeCell(value) {
   const text = String(value ?? '').trim();
   return text && !/^[=+@-]|[\u0000-\u001F\u007F]/u.test(text) ? text : '';
@@ -73,13 +85,8 @@ export function prepareClaimCopy(mode, claim, values) {
   let headers = skuHeaders;
   let rows = [[sku, unit, quantity]];
   if (mode === 'sale') {
-    const base = Math.floor(amountCents / quantity);
-    const remainder = amountCents % quantity;
     headers = [...skuHeaders, 'ราคาต่อหน่วยรวม VAT', 'รวม VAT'];
-    rows = [
-      ...(remainder ? [[sku, unit, remainder, money(base + 1), money(remainder * (base + 1))]] : []),
-      [sku, unit, quantity - remainder, money(base), money((quantity - remainder) * base)],
-    ];
+    rows = claimPaidSurplusRows({ sku, unit, quantity, amount: values.amount });
   } else if (mode === 'credit') {
     headers = [...skuHeaders, 'มูลค่าเดิมรวม VAT', 'มูลค่าหลังลดรวม VAT', 'ยอดลดรวม VAT', 'VAT ที่ลด'];
     rows = [[sku, unit, quantity, money(originalCents), money(originalCents - amountCents),
@@ -90,7 +97,7 @@ export function prepareClaimCopy(mode, claim, values) {
   }
 
   return {
-    issues, headers, rows,
+    issues, headers, rows, orderRef, sourceDoc,
     context: table(['ข้อมูลอ้างอิง', 'รายละเอียด'], trace),
     tsv: table(headers, rows),
     columns: mode === 'sale' ? {
