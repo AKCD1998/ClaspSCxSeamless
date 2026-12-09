@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getShopeeAdaSmartCopy, getShopeeSalesSummary, getShopeeSalesSummaryExcel } from '../services/api.js';
 import ShopeeAdaSmartCopyTable from './ShopeeAdaSmartCopyTable.jsx';
+import ShopeeClaimCopyPanel from './ShopeeClaimCopyPanel.jsx';
 import { copyFiltersMatch, copyScopeIsValid } from './shopeeAdaSmartCopy.js';
 import { formatShopeeMoney } from './shopeeEmailLabels.js';
 
@@ -377,7 +378,8 @@ export function ShopeeSalesSummaryView({
   const hasBundleProducts = products.some((product) => product.isBundle === true);
   return (
     <>
-    <section className="panel shopee-sales-summary-panel" aria-busy={isLoading} inert={isLoading ? true : undefined}>
+    <section className="panel shopee-sales-summary-panel" aria-busy={isLoading && viewMode !== 'claims'}
+      inert={isLoading && viewMode !== 'claims' ? true : undefined}>
       <div className="shopee-order-heading">
         <div>
           <p className="panel-eyebrow">Shopee Product Sales Summary</p>
@@ -390,8 +392,10 @@ export function ShopeeSalesSummaryView({
       <div className="shopee-sales-view-switch" role="group" aria-label="รูปแบบตาราง">
         <button type="button" className="secondary" aria-pressed={viewMode === 'products'} onClick={() => onViewModeChange?.('products')}>ตารางสินค้าเดิม</button>
         <button type="button" className="secondary" aria-pressed={viewMode === 'adasmart'} onClick={() => onViewModeChange?.('adasmart')}>คัดลอกเข้า AdaSmart</button>
+        <button type="button" className="secondary" aria-pressed={viewMode === 'claims'} onClick={() => onViewModeChange?.('claims')}>คัดลอกงานเคลม · SC Drug Store</button>
       </div>
 
+      {viewMode === 'claims' ? <ShopeeClaimCopyPanel /> : <>
       <form className="history-filters shopee-sales-summary-filters" onSubmit={onSubmit}>
         <label className="history-filter-field">
           <span>ร้าน Shopee</span>
@@ -649,8 +653,9 @@ export function ShopeeSalesSummaryView({
           )}
         </>
       ) : null}
+      </>}
     </section>
-    {isLoading ? (
+    {isLoading && viewMode !== 'claims' ? (
       <div className="shopee-sales-loading-overlay" role="status" aria-live="polite" aria-atomic="true">
         <div className="shopee-sales-loading-card">
           <span className="shopee-sales-loading-spinner" aria-hidden="true" />
@@ -702,6 +707,7 @@ export default function ShopeeSalesSummaryPanel() {
   }
 
   useEffect(() => {
+    if (viewMode === 'claims') return undefined;
     if (viewMode === 'products') {
       loadSummary(submittedFilters);
     } else {
