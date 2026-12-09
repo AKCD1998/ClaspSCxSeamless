@@ -150,7 +150,7 @@ test('a document with an attachment renders its filename as an in-app preview bu
     status: { message: 'พบเอกสาร 1 รายการ', state: 'success' },
   });
 
-  assert.match(html, /<button class="pharmcare-preview-link" type="button">CIV2601000123\.pdf<\/button>/);
+  assert.match(html, /<button class="action-card action-card--compact" type="button">CIV2601000123\.pdf<\/button>/);
   assert.doesNotMatch(html, /\/attachments\/att-1\/download/);
 });
 
@@ -343,7 +343,7 @@ test('detail: a loaded detail lists sibling documents and all attachments of the
   assert.match(html, /Settlement \(MRR\)<!-- --> — MRR-0726/);
   assert.match(html, /หัวเรื่องไม่ตรงรูปแบบที่รู้จัก/);
   assert.match(html, /ไฟล์แนบทั้งหมด \(<!-- -->2<!-- -->\)/);
-  assert.match(html, /<button class="pharmcare-preview-link" type="button">SETTLEMENT-MRR-0726\.pdf<\/button>/);
+  assert.match(html, /<button class="action-card action-card--compact" type="button">SETTLEMENT-MRR-0726\.pdf<\/button>/);
   assert.match(html, /200 KB/);
 });
 
@@ -504,7 +504,7 @@ test('sort: the received-at header defaults to descending and toggles to ascendi
     status: { message: 'พบเอกสาร 1 รายการ', state: 'success' },
   });
   assert.match(descending, /aria-sort="descending"/);
-  assert.match(descending, /<button class="pharmcare-sort-toggle"[^>]*>ได้รับเมื่อ <!-- -->▼<\/button>/);
+  assert.match(descending, /<button class="action-card action-card--compact"[^>]*>ได้รับเมื่อ <!-- -->▼<\/button>/);
 
   const ascending = await renderView({
     documents: [sampleDocument],

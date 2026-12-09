@@ -22,6 +22,7 @@ export const NAV_GROUPS = [
     items: [
       { to: '/shopee/upload', end: false, label: 'อัปโหลดยอดขาย' },
       { to: '/shopee/inbox', end: false, label: 'รายงานอีเมล์จาก Shopee' },
+      { to: '/shopee/claims', end: false, label: 'ศูนย์เคลม' },
       { to: '/shopee/orders', end: false, label: 'ไทม์ไลน์คำสั่งซื้อ' },
       { to: '/shopee/sales-summary', end: false, label: 'สรุปยอดขายสินค้า' },
       SHOPEE_DOCUMENT_STATUS,

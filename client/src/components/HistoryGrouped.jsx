@@ -67,7 +67,7 @@ export default function HistoryGrouped({ busyRecordId, onPrintAction, onRequestP
                     <div className="history-filename">{getHistoryDisplayFilename(record) || '-'}</div>
                     <div className="history-group-links">
                       {getHistoryDocumentUrl(record) ? (
-                        <a href={getHistoryDocumentUrl(record)} target="_blank" rel="noopener noreferrer">
+                        <a className="action-card action-card--compact" href={getHistoryDocumentUrl(record)} target="_blank" rel="noopener noreferrer">
                           เปิดไฟล์
                         </a>
                       ) : (

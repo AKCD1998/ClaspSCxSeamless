@@ -261,14 +261,14 @@ export default function UploadPanel({
               {result.failures.length ? ` มีไฟล์ไม่สำเร็จ ${result.failures.length} ไฟล์` : ''}
             </p>
             <p>
-              <a href={result.previewState.url || '#'} target="_blank" rel="noopener noreferrer">
+              <a className="action-card" href={result.previewState.url || '#'} target="_blank" rel="noopener noreferrer">
                 ดาวน์โหลดพรีวิวเวิร์คบุ๊ค
               </a>
             </p>
             <ul className="results-list">
               {result.successes.map((payload) => (
                 <li key={`${payload.driveFileId}-${payload.filename}`}>
-                  <a href={payload.downloadUrl || '#'} target="_blank" rel="noopener noreferrer">
+                  <a className="action-card action-card--compact" href={payload.downloadUrl || '#'} target="_blank" rel="noopener noreferrer">
                     {payload.filename}
                   </a>
                   <div className="result-meta">

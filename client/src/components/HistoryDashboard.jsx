@@ -80,8 +80,8 @@ export default function HistoryDashboard({ activeReportDate, onSelectReportDate,
                   <td>
                     {/^\d{8}$/.test(group.reportDate) ? (
                       <button
-                        className="history-date-filter-button"
-                        data-active={String(group.reportDate === activeReportDate)}
+                        className="action-card action-card--compact"
+                        aria-pressed={group.reportDate === activeReportDate}
                         type="button"
                         onClick={() => onSelectReportDate(group.reportDate)}
                       >

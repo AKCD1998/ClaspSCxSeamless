@@ -203,7 +203,7 @@ export default function ShopeeAdaSmartCopyTable({ filters, plan, isLoading, erro
             <h4>ส่วนลดร้านค้าจากโค้ดและหลักฐานแคมเปญ</h4>
             {restoredVouchers.map(record => <p key={record.orderNumber}>
               {record.orderNumber} · {record.campaignEvidence.voucherId} · คืนส่วนลด ฿{money(Math.round(record.restoredAmount * 100))}
-              {' · '}<a href={record.campaignEvidence.sourceUrl} target="_blank" rel="noreferrer">หลักฐานแคมเปญ</a>
+              {' '}<a className="action-card action-card--compact" href={record.campaignEvidence.sourceUrl} target="_blank" rel="noreferrer">หลักฐานแคมเปญ</a>
             </p>)}
           </div> : null}
           {dateCorrections.length ? <div>

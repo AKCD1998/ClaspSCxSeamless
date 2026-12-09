@@ -1,0 +1,95 @@
+.action-card {
+  --action-face: #fff;
+  --action-hover: color-mix(in srgb, var(--accent) 8%, var(--action-face));
+  --action-edge: color-mix(in srgb, var(--ink) 23%, var(--action-face));
+  --action-text: var(--accent-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 42px;
+  padding: .48em .85em;
+  border: 1px solid var(--action-edge);
+  border-radius: 9px;
+  background: var(--action-face);
+  color: var(--action-text);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--action-edge), 0 5px 8px #17203518;
+  transition: translate 145ms ease-out, box-shadow 145ms ease-out, background-color 145ms ease-out;
+}
+
+[data-color-mode="dark"] .action-card {
+  --action-face: color-mix(in srgb, #161b20, var(--accent) 8%);
+}
+
+.action-card--compact {
+  min-height: 34px;
+  padding: .34em .65em;
+  font-size: .88rem;
+}
+
+.action-card--primary {
+  --action-face: #a9361d;
+  --action-hover: #922b16;
+  --action-edge: #772714;
+  --action-text: #fff;
+}
+
+[data-color-mode="dark"] .action-card--primary { --action-face: #a9361d; }
+
+.action-card-arrow {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.65rem;
+  height: 1.65rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-family: system-ui, sans-serif;
+  font-size: 1rem;
+}
+
+.action-card:is(:hover, [aria-pressed="true"]):not(:disabled) {
+  background: var(--action-hover);
+  transform: none;
+}
+
+.action-card[aria-pressed="true"] { --action-edge: var(--accent-strong); }
+
+.action-card:focus-visible,
+.pressable:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 4px;
+}
+
+.pressable {
+  --press-edge: color-mix(in srgb, var(--ink) 27%, transparent);
+  box-shadow: 0 3px 0 var(--press-edge);
+  transition: translate 145ms ease-out, box-shadow 145ms ease-out, background-color 145ms ease-out;
+}
+
+.action-card:active:not(:disabled),
+.pressable:active:not(:disabled) {
+  transform: none;
+  translate: 0 2px;
+  box-shadow: 0 1px 0 var(--action-edge, var(--press-edge));
+  transition-duration: 65ms;
+}
+
+summary.action-card::marker { content: ''; }
+summary.action-card::-webkit-details-marker { display: none; }
+summary.action-card::before { content: '▸'; flex: none; }
+details[open] > summary.action-card::before { content: '▾'; }
+
+@media (prefers-reduced-motion: reduce) {
+  .action-card, .pressable { transition: none; }
+  .action-card:active:not(:disabled),
+  .pressable:active:not(:disabled) { translate: none; }
+}
