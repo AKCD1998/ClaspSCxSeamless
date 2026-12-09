@@ -97,6 +97,17 @@ test('renders totals and keeps order rows collapsed initially', async () => {
   assert.doesNotMatch(html, /260901TEST001/);
 });
 
+test('claim copy has its own case scope and hides normal sales controls', async () => {
+  const { ShopeeSalesSummaryView } = await vite.ssrLoadModule('/src/components/ShopeeSalesSummaryPanel.jsx');
+  const html = renderToString(React.createElement(ShopeeSalesSummaryView, {
+    filters: { startDate: '2026-12-09', shopCode: 'dr-morepen' },
+    isLoading: true, viewMode: 'claims', summary,
+  }));
+  assert.match(html, /คัดลอกงานเคลม · SC Drug Store/);
+  assert.match(html, /กำลังโหลดทะเบียนเคลม/);
+  assert.doesNotMatch(html, /Export Excel|สินค้าทดสอบ|กำลังโหลดและสรุปยอดขาย/);
+});
+
 test('renders shop, order number, quantity, and order date when a product is expanded', async () => {
   const html = await renderSummary('1');
 
