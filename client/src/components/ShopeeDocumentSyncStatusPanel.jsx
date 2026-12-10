@@ -27,7 +27,9 @@ const STATUS_META = {
   unavailable: { icon: '⚪', label: 'Shopee ยังไม่เปิดให้ดาวน์โหลด' },
 };
 const OUTSIDE_WINDOW_META = { icon: '◷', label: 'ตรวจแล้ว: Shopee ไม่เปิดให้เลือกวันที่นี้ (นอกช่วงย้อนหลัง)' };
+const DOWNLOADED_META = { icon: '⬇', label: 'ดาวน์โหลดแล้ว · รอนำเข้า' };
 export function cellMeta(cell) {
+  if (cell.evidence?.resultStatus === 'downloaded') return DOWNLOADED_META;
   return cell.status === 'unavailable' && cell.evidence?.reasonCode === 'SHOPEE_ETAX_DATE_OUTSIDE_AVAILABLE_WINDOW'
     ? OUTSIDE_WINDOW_META : STATUS_META[cell.status] || STATUS_META.missing;
 }
@@ -81,7 +83,9 @@ function evidenceTitle(cell) {
     `${formatDate(cell.date, { long: true, year: true })}: ${meta.label}`,
     `ไฟล์: ${cell.evidence.sourceFilename}`,
     `ครอบคลุม: ${cell.evidence.dateFrom} ถึง ${cell.evidence.dateTo}`,
-    `นำเข้า: ${formatTime(cell.evidence.importedAt)}`,
+    ...(/^parentskudetail\./iu.test(cell.evidence.sourceFilename || '')
+      ? [`ดาวน์โหลด: ${formatTime(cell.evidence.observedAt)}`] : []),
+    ...(cell.evidence.resultStatus === 'downloaded' ? [] : [`นำเข้า: ${formatTime(cell.evidence.importedAt)}`]),
     `SHA-256: ${cell.evidence.sourceSha256}`,
   ].join('\n');
 }
@@ -271,6 +275,7 @@ export function ShopeeDocumentSyncStatusView({
             {Object.entries(STATUS_META).map(([key, meta]) => (
               <span key={key}><b>{meta.icon}</b> {meta.label}</span>
             ))}
+            <span><b>{DOWNLOADED_META.icon}</b> {DOWNLOADED_META.label}</span>
             <span><b>{OUTSIDE_WINDOW_META.icon}</b> {OUTSIDE_WINDOW_META.label}</span>
           </div>
           <p className="shopee-sync-note">
