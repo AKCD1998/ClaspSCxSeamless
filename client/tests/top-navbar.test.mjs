@@ -90,10 +90,21 @@ test('Shopee navigation includes the live email report and claims routes', async
   assert.equal(shopee.items[6].label, 'ชุดเอกสารบัญชี/ปริ้น');
 });
 
-test('document-only navigation provides just the Shopee document status link and logout', async () => {
-  const html = await renderNavBar({ documentsOnly: true });
+test('scoped Shopee navigation provides document status, Claims Center and logout', async () => {
+  const html = await renderNavBar({ shopeeScoped: true });
 
   assert.match(html, /href="\/shopee\/document-sync-status"/);
-  assert.equal((html.match(/<a /g) || []).length, 1);
+  assert.match(html, /href="\/shopee\/claims"[^>]*>ศูนย์เคลม/);
+  assert.equal((html.match(/<a /g) || []).length, 2);
   assert.match(html, /ออกจากระบบ/);
+});
+
+test('the scoped Shopee session can open the Claims Center directly', async () => {
+  const { AuthenticatedApp } = await vite.ssrLoadModule('/src/App.jsx');
+  const html = renderToString(React.createElement(MemoryRouter, { initialEntries: ['/shopee/claims'] },
+    React.createElement(AuthenticatedApp, { onLogout: noop, role: 'shopee_documents' })));
+  assert.match(html, /<h1>ศูนย์เคลม<\/h1>/);
+  assert.match(html, /เปิดเคสใหม่/);
+  assert.match(html, /class="action-card claims-back" href="\/shopee\/document-sync-status"/);
+  assert.doesNotMatch(html, /href="\/shopee\/inbox"/);
 });

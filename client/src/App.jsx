@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AnimatedThemeBackground from './components/AnimatedThemeBackground.jsx';
-import TopNavBar, { SHOPEE_DOCUMENT_STATUS } from './components/TopNavBar.jsx';
+import TopNavBar, { SHOPEE_CLAIMS, SHOPEE_DOCUMENT_STATUS } from './components/TopNavBar.jsx';
 import AccountingPrintBundlePage from './pages/AccountingPrintBundlePage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -42,10 +42,10 @@ function readInitialColorMode() {
   }
 }
 
-function AuthenticatedApp({ onLogout, role }) {
+export function AuthenticatedApp({ onLogout, role }) {
   const location = useLocation();
-  const documentsOnly = role === 'shopee_documents';
-  const theme = documentsOnly ? 'shopee' : resolveTheme(location.pathname);
+  const shopeeScoped = role === 'shopee_documents';
+  const theme = shopeeScoped ? 'shopee' : resolveTheme(location.pathname);
   const [colorMode, setColorMode] = useState(readInitialColorMode);
 
   useEffect(() => {
@@ -61,13 +61,14 @@ function AuthenticatedApp({ onLogout, role }) {
       <AnimatedThemeBackground theme={theme} />
       <TopNavBar
         colorMode={colorMode}
-        documentsOnly={documentsOnly}
+        shopeeScoped={shopeeScoped}
         onToggleColorMode={() => setColorMode((mode) => (mode === 'dark' ? 'light' : 'dark'))}
         onLogout={onLogout}
       />
-      {documentsOnly ? (
+      {shopeeScoped ? (
         <Routes>
           <Route path={SHOPEE_DOCUMENT_STATUS.to} element={<ShopeeDocumentSyncStatusPage />} />
+          <Route path={SHOPEE_CLAIMS.to} element={<ShopeeClaimsPage backLink={SHOPEE_DOCUMENT_STATUS} />} />
           <Route path="*" element={<Navigate to={SHOPEE_DOCUMENT_STATUS.to} replace />} />
         </Routes>
       ) : <Routes>
@@ -77,7 +78,7 @@ function AuthenticatedApp({ onLogout, role }) {
         <Route path="shopee" element={<Navigate to="/shopee/upload" replace />} />
         <Route path="shopee/upload" element={<ShopeeUploadPage />} />
         <Route path="shopee/inbox" element={<ShopeeReportsPage />} />
-        <Route path="shopee/claims" element={<ShopeeClaimsPage />} />
+        <Route path={SHOPEE_CLAIMS.to} element={<ShopeeClaimsPage />} />
         <Route path="shopee/orders" element={<ShopeeOrdersPage />} />
         <Route path="shopee/sales-summary" element={<ShopeeSalesSummaryPage />} />
         <Route path={SHOPEE_DOCUMENT_STATUS.to} element={<ShopeeDocumentSyncStatusPage />} />

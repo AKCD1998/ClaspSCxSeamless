@@ -4,6 +4,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 export const SHOPEE_DOCUMENT_STATUS = {
   to: '/shopee/document-sync-status', end: false, label: 'สถานะเอกสาร Shopee',
 };
+export const SHOPEE_CLAIMS = { to: '/shopee/claims', end: false, label: 'ศูนย์เคลม' };
 
 export const NAV_GROUPS = [
   {
@@ -22,7 +23,7 @@ export const NAV_GROUPS = [
     items: [
       { to: '/shopee/upload', end: false, label: 'อัปโหลดยอดขาย' },
       { to: '/shopee/inbox', end: false, label: 'รายงานอีเมล์จาก Shopee' },
-      { to: '/shopee/claims', end: false, label: 'ศูนย์เคลม' },
+      SHOPEE_CLAIMS,
       { to: '/shopee/orders', end: false, label: 'ไทม์ไลน์คำสั่งซื้อ' },
       { to: '/shopee/sales-summary', end: false, label: 'สรุปยอดขายสินค้า' },
       SHOPEE_DOCUMENT_STATUS,
@@ -51,7 +52,7 @@ function isGroupActive(group, pathname) {
     || (group.key === 'shopee' && pathname.startsWith('/accounting'));
 }
 
-export default function TopNavBar({ onLogout, colorMode = 'light', onToggleColorMode, documentsOnly = false }) {
+export default function TopNavBar({ onLogout, colorMode = 'light', onToggleColorMode, shopeeScoped = false }) {
   const [openGroupKey, setOpenGroupKey] = useState('');
   const containerRef = useRef(null);
   const location = useLocation();
@@ -83,9 +84,9 @@ export default function TopNavBar({ onLogout, colorMode = 'light', onToggleColor
         </div>
 
         <nav className="top-navbar-nav" aria-label="เมนูหลัก" ref={containerRef}>
-          {documentsOnly ? (
-            <NavLink className="top-navbar-link" to={SHOPEE_DOCUMENT_STATUS.to}>{SHOPEE_DOCUMENT_STATUS.label}</NavLink>
-          ) : NAV_GROUPS.map((group) => {
+          {shopeeScoped ? [SHOPEE_DOCUMENT_STATUS, SHOPEE_CLAIMS].map(({ to, label }) => (
+            <NavLink className="top-navbar-link" key={to} to={to}>{label}</NavLink>
+          )) : NAV_GROUPS.map((group) => {
             const isActive = isGroupActive(group, location.pathname);
             const isOpen = openGroupKey === group.key;
 
