@@ -9,6 +9,8 @@ export default function ClaimProductPicker({ label, value, onChange, required = 
   const [active, setActive] = useState(-1);
   const [results, setResults] = useState(emptyResults);
   const [manualPack, setManualPack] = useState(false);
+  const [savedCatalogItem, setSavedCatalogItem] = useState(null);
+  const { companyCode, packages } = value;
   const query = value.name.trim();
   const searching = focused && !value.companyCode && query.length >= 2;
   const products = searching && results.query === query ? results.products : [];
@@ -31,6 +33,17 @@ export default function ClaimProductPicker({ label, value, onChange, required = 
       controller.abort();
     };
   }, [query, searching]);
+
+  useEffect(() => {
+    if (!companyCode || packages) return undefined;
+    const controller = new AbortController();
+    searchShopeeClaimProducts(companyCode, controller.signal)
+      .then(({ products }) => {
+        if (!controller.signal.aborted) setSavedCatalogItem(products.find((product) => product.companyCode === companyCode));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [companyCode, packages]);
 
   function choose(product) {
     onChange({ ...product, packaging: '' });
@@ -56,7 +69,10 @@ export default function ClaimProductPicker({ label, value, onChange, required = 
     }
   }
 
-  const packs = value.packages || [];
+  const catalogPacks = packages || (savedCatalogItem?.companyCode === companyCode ? savedCatalogItem?.packages : null);
+  const packs = catalogPacks?.length
+    ? [...new Set([...catalogPacks, value.packaging].filter(Boolean))]
+    : [];
   return (
     <div className="claims-product-picker">
       <label htmlFor={id}>{label}</label>
@@ -110,7 +126,10 @@ export default function ClaimProductPicker({ label, value, onChange, required = 
       ) : (
         <label>แพ็ก / หน่วย (ถ้าทราบ)
           <input value={value.packaging || ''} placeholder="เช่น 1 กล่อง 12 ซอง" maxLength={120}
-            onChange={(event) => onChange({ ...value, packaging: event.target.value })} />
+            onChange={(event) => {
+              setManualPack(true);
+              onChange({ ...value, packaging: event.target.value });
+            }} />
         </label>
       ))}
     </div>

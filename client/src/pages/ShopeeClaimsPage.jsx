@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getShopeeClaim, getShopeeClaims, saveShopeeClaim } from '../services/api.js';
+import { getShopeeClaim, getShopeeClaims, saveShopeeClaim, updateShopeeClaimDetails } from '../services/api.js';
 import ClaimProductPicker from '../components/ClaimProductPicker.jsx';
 import './shopeeClaims.css';
 
@@ -10,6 +10,11 @@ const wrongItemKinds = new Set(['ส่งผิดขนาด', 'ส่งผ�
 const dayFormat = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' });
 const isoFormat = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Bangkok' });
 const bahtFormat = new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formLabels = {
+  new: { title: 'เปิดเคสใหม่', submit: 'บันทึกเคสใหม่', success: 'เปิดเคส' },
+  event: { title: 'บันทึกการจัดการ', submit: 'บันทึกการจัดการ', success: 'บันทึกการจัดการ' },
+  edit: { title: 'แก้ไขเคส', submit: 'บันทึกการแก้ไข', success: 'แก้ไขเคส' },
+};
 
 function showDay(day) {
   return day ? dayFormat.format(new Date(day + 'T12:00:00+07:00')) : 'ไม่ระบุวันที่';
@@ -28,19 +33,33 @@ function SelectOptions({ values }) {
   return values.map((value) => <option key={value}>{value}</option>);
 }
 
-function snapshot(value) {
-  const { name, companyCode, barcode, packaging } = value;
-  return name.trim() ? { name, companyCode, barcode, packaging } : null;
+function snapshot({ name, companyCode = '', barcode = '', packaging = '' }) {
+  return name.trim() ? { name: name.trim(), companyCode, barcode, packaging: packaging.trim() } : null;
 }
 
-function ClaimForm({ item, onClose, onSaved }) {
+function ClaimForm({ mode, item, onClose, onSaved }) {
   const dialog = useRef(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [kind, setKind] = useState('');
-  const [orderedItem, setOrderedItem] = useState({ name: '' });
-  const [sentItem, setSentItem] = useState({ name: '' });
-  const showSent = wrongItemKinds.has(kind);
+  const editing = mode === 'edit';
+  const addingEvent = mode === 'event';
+  const initialCustomer = editing ? item.customerName || '' : '';
+  const initialOrdered = editing ? item.orderedItem || { name: item.product } : { name: '' };
+  const initialSent = editing ? item.sentItem || { name: '' } : { name: '' };
+  const [customerName, setCustomerName] = useState(initialCustomer);
+  const [orderedItem, setOrderedItem] = useState(initialOrdered);
+  const [sentItem, setSentItem] = useState(initialSent);
+  const showSent = editing || wrongItemKinds.has(kind);
+  const changes = {};
+  if (editing) {
+    const ordered = snapshot(orderedItem);
+    const sent = snapshot(sentItem);
+    if (customerName.trim() !== initialCustomer) changes.customerName = customerName.trim();
+    if (JSON.stringify(ordered) !== JSON.stringify(snapshot(initialOrdered))) changes.orderedItem = ordered;
+    if (JSON.stringify(sent) !== JSON.stringify(snapshot(initialSent))) changes.sentItem = sent;
+  }
+  const canSave = !saving && (!editing || Object.keys(changes).length > 0);
 
   useEffect(() => {
     const node = dialog.current;
@@ -50,9 +69,9 @@ function ClaimForm({ item, onClose, onSaved }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (saving) return;
+    if (!canSave) return;
     const values = Object.fromEntries(new FormData(event.currentTarget));
-    if (!item) {
+    if (mode === 'new') {
       values.product = orderedItem.name;
       values.orderedItem = snapshot(orderedItem);
       values.sentItem = showSent ? snapshot(sentItem) : null;
@@ -60,9 +79,12 @@ function ClaimForm({ item, onClose, onSaved }) {
     setError('');
     setSaving(true);
     try {
-      onSaved(await saveShopeeClaim(values, item?.id), Boolean(item));
+      const saved = editing
+        ? await updateShopeeClaimDetails(item.id, changes)
+        : await saveShopeeClaim(values, item?.id);
+      onSaved(saved, mode);
     } catch (err) {
-      setError(err.status === 400 ? err.message : 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง');
+      setError(err.status === 400 || err.status === 404 ? err.message : 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง');
       setSaving(false);
     }
   }
@@ -72,14 +94,14 @@ function ClaimForm({ item, onClose, onSaved }) {
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}>
       <form onSubmit={handleSubmit}>
         <header>
-          <h2 id="claim-form-title">{item ? 'บันทึกการจัดการ' : 'เปิดเคสใหม่'}</h2>
+          <h2 id="claim-form-title">{formLabels[mode].title}</h2>
           {item && <p>{item.id} · {item.product}</p>}
         </header>
         <fieldset disabled={saving}>
-          <label>{item ? 'วันที่ดำเนินการ' : 'วันที่เคลม'}
+          {!editing && <label>{addingEvent ? 'วันที่ดำเนินการ' : 'วันที่เคลม'}
             <input type="date" name="date" defaultValue={isoFormat.format(new Date())} required />
-          </label>
-          {item ? (
+          </label>}
+          {addingEvent ? (
             <>
               <label>เวลา (ถ้าทราบ)<input type="time" name="time" /></label>
               <label className="claims-span">เหตุการณ์<input name="title" list="claims-suggestions" maxLength={160} required /></label>
@@ -90,11 +112,13 @@ function ClaimForm({ item, onClose, onSaved }) {
             </>
           ) : (
             <>
-              <label>ประเภทปัญหา<select name="kind" value={kind} onChange={(event) => setKind(event.target.value)} required><option value="">เลือกประเภท</option><SelectOptions values={kinds} /></select></label>
-              <label>ชื่อลูกค้า (ถ้ามี)<input name="customerName" maxLength={160} autoComplete="off" /></label>
-              <label>เลขออเดอร์ (ถ้ามี)<input name="orderRef" maxLength={80} /></label>
+              {!editing && <label>ประเภทปัญหา<select name="kind" value={kind} onChange={(event) => setKind(event.target.value)} required><option value="">เลือกประเภท</option><SelectOptions values={kinds} /></select></label>}
+              <label className={editing ? 'claims-span' : undefined}>ชื่อลูกค้า (ถ้ามี)
+                <input name="customerName" maxLength={160} autoComplete="off" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
+              </label>
+              {!editing && <label>เลขออเดอร์ (ถ้ามี)<input name="orderRef" maxLength={80} /></label>}
               <div className="claims-span claims-product-fields" data-paired={showSent}>
-                <ClaimProductPicker label="สินค้าที่ลูกค้าสั่ง" value={orderedItem} onChange={setOrderedItem} required />
+                <ClaimProductPicker label="สินค้าที่ลูกค้าสั่ง" value={orderedItem} onChange={setOrderedItem} required={!editing} />
                 {showSent && <div className="claims-sent-fields">
                   <ClaimProductPicker label="สินค้าที่ส่งจริง (ถ้าทราบ)" value={sentItem} onChange={setSentItem} />
                   {orderedItem.companyCode && !sentItem.name &&
@@ -103,24 +127,26 @@ function ClaimForm({ item, onClose, onSaved }) {
                     </button>}
                 </div>}
               </div>
-              <label className="claims-span">สิ่งที่เกิดขึ้น<textarea name="summary" rows={2} maxLength={3000} required /></label>
-              <label className="claims-span">สถานะ<select name="status"><SelectOptions values={statuses} /></select></label>
-              <label className="claims-span">งานถัดไป<input name="task" maxLength={500} required /></label>
+              {!editing && <>
+                <label className="claims-span">สิ่งที่เกิดขึ้น<textarea name="summary" rows={2} maxLength={3000} required /></label>
+                <label className="claims-span">สถานะ<select name="status"><SelectOptions values={statuses} /></select></label>
+                <label className="claims-span">งานถัดไป<input name="task" maxLength={500} required /></label>
+              </>}
             </>
           )}
-          <label className="claims-span">{item ? 'ค่าใช้จ่ายเพิ่มครั้งนี้ (บาท)' : 'ค่าใช้จ่ายในการจัดการ (บาท)'}
+          {!editing && <label className="claims-span">{addingEvent ? 'ค่าใช้จ่ายเพิ่มครั้งนี้ (บาท)' : 'ค่าใช้จ่ายในการจัดการ (บาท)'}
             <input name="costBaht" type="number" inputMode="decimal" min="0" max="9999999.99" step="0.01"
               aria-describedby="claim-cost-hint" />
             <small id="claim-cost-hint">
-              {item ? 'ใส่เฉพาะค่าใช้จ่ายที่เพิ่มในครั้งนี้ เช่น ค่าส่งชดเชย' : 'เช่น ค่าส่งชดเชยหรือค่ารับคืน'} · เว้นว่างถ้ายังไม่ทราบ ใส่ 0 ถ้าไม่มีค่าใช้จ่าย
+              {addingEvent ? 'ใส่เฉพาะค่าใช้จ่ายที่เพิ่มในครั้งนี้ เช่น ค่าส่งชดเชย' : 'เช่น ค่าส่งชดเชยหรือค่ารับคืน'} · เว้นว่างถ้ายังไม่ทราบ ใส่ 0 ถ้าไม่มีค่าใช้จ่าย
             </small>
-          </label>
+          </label>}
         </fieldset>
         {error && <p role="alert" className="claims-error">{error}</p>}
         <footer>
           <button type="button" className="claims-quiet pressable" disabled={saving} onClick={onClose}>ยกเลิก</button>
-          <button type="submit" className="claims-primary pressable" disabled={saving}>
-            {saving ? 'กำลังบันทึก…' : item ? 'บันทึกการจัดการ' : 'บันทึกเคสใหม่'}
+          <button type="submit" className="claims-primary pressable" disabled={!canSave}>
+            {saving ? 'กำลังบันทึก…' : formLabels[mode].submit}
           </button>
         </footer>
       </form>
@@ -133,15 +159,18 @@ function ProductSnapshot({ label, product }) {
   return <div><dt>{label}</dt><dd>{product.name}{facts.length > 0 && <small>{facts.join(' · ')}</small>}</dd></div>;
 }
 
-function ClaimDetail({ claim, onAdd }) {
+function ClaimDetail({ claim, onAdd, onEdit }) {
   return (
     <>
       <article className="claims-card">
-        <div className="claims-meta"><b>{claim.id}</b><span>{claim.kind}</span><span>วันที่เคลม {showDay(claim.date)}</span></div>
-        <h2>{claim.product}</h2>
+        <div className="claims-heading">
+          <div className="claims-meta"><b>{claim.id}</b><span>{claim.kind}</span><span>วันที่เคลม {showDay(claim.date)}</span></div>
+          <button type="button" className="claims-quiet pressable" onClick={onEdit}>แก้ไขเคส</button>
+        </div>
+        <h2>{claim.orderedItem?.name || claim.product}</h2>
         {claim.customerName && <p className="claims-order">ลูกค้า {claim.customerName}</p>}
         {claim.orderRef && <p className="claims-order">เลขออเดอร์ {claim.orderRef}</p>}
-        {(claim.orderedItem?.companyCode || claim.orderedItem?.packaging || claim.sentItem) && (
+        {(claim.orderedItem?.companyCode || claim.orderedItem?.barcode || claim.orderedItem?.packaging || claim.sentItem) && (
           <dl className="claims-product-summary">
             {claim.orderedItem && <ProductSnapshot label="สินค้าที่ลูกค้าสั่ง" product={claim.orderedItem} />}
             {claim.sentItem && <ProductSnapshot label="สินค้าที่ส่งจริง" product={claim.sentItem} />}
@@ -199,10 +228,11 @@ export default function ShopeeClaimsPage() {
   const detailContainer = useRef(null);
 
   const search = query.trim().toLocaleLowerCase('th');
-  const visible = (cases || []).filter((item) =>
+  const matchesFilters = (item) =>
     (!status || item.status === status)
     && [item.id, item.product, item.orderRef, item.kind, item.summary, ...[item.orderedItem, item.sentItem].flatMap((p) =>
-      p ? [p.name, p.companyCode, p.barcode, p.packaging] : [])].some((value) => value?.toLocaleLowerCase('th').includes(search)));
+      p ? [p.name, p.companyCode, p.barcode, p.packaging] : [])].some((value) => value?.toLocaleLowerCase('th').includes(search));
+  const visible = (cases || []).filter(matchesFilters);
   const active = visible.find((item) => item.id === params.get('case'))?.id || visible[0]?.id;
   const shortcut = params.get('new') === '1';
 
@@ -234,14 +264,21 @@ export default function ShopeeClaimsPage() {
     }
   }
 
-  function handleSaved(saved, update) {
+  function openForm(mode, item) {
+    setMessage('');
+    setForm({ mode, item });
+  }
+
+  function handleSaved(saved, mode) {
     setCases((items) => [saved, ...(items || []).filter((item) => item.id !== saved.id)]);
     setForm(null);
-    setQuery('');
-    setStatus('');
+    if (mode !== 'edit' || !matchesFilters(saved)) {
+      setQuery('');
+      setStatus('');
+    }
     setParams({ case: saved.id }, { replace: true });
     setVersion((value) => value + 1);
-    setMessage(update ? `บันทึกการจัดการ ${saved.id} แล้ว` : `เปิดเคส ${saved.id} แล้ว`);
+    setMessage(`${formLabels[mode].success} ${saved.id} แล้ว`);
   }
 
   function choose(id) {
@@ -261,7 +298,7 @@ export default function ShopeeClaimsPage() {
       <header className="claims-heading claims-page-heading">
         <div><Link className="action-card claims-back" to="/shopee/inbox"><span className="action-card-arrow" aria-hidden="true">←</span>รายงานอีเมล์จาก Shopee</Link><h1>ศูนย์เคลม</h1>
           {cases && <p>{cases.length} เคสทั้งหมด · เปิดอยู่ {open} · ปิดแล้ว {cases.length - open}</p>}</div>
-        <button type="button" className="claims-primary pressable" onClick={() => { setMessage(''); setForm('new'); }}>+ เปิดเคสใหม่</button>
+        <button type="button" className="claims-primary pressable" onClick={() => openForm('new')}>+ เปิดเคสใหม่</button>
       </header>
       <p role="status" className="claims-feedback">{message}</p>
       {listError && <p role="alert" className="claims-error">{listError} <button className="claims-quiet" onClick={retry}>ลองอีกครั้ง</button></p>}
@@ -284,7 +321,7 @@ export default function ShopeeClaimsPage() {
             {visible.map((item) => (
               <button key={item.id} type="button" className="claims-list-item" aria-current={item.id === active} onClick={() => choose(item.id)}>
                 <span className="claims-heading"><b>{item.id}</b><Badge status={item.status} /></span>
-                <strong>{item.product}</strong>
+                <strong>{item.orderedItem?.name || item.product}</strong>
                 <span>{item.kind}{item.orderRef ? ` · ${item.orderRef}` : ''}</span>
                 <span className="claims-teaser">→ {item.task}</span>
               </button>
@@ -293,11 +330,11 @@ export default function ShopeeClaimsPage() {
         </section>
         <div className="claims-detail" ref={detailContainer} tabIndex={-1}>
           {active && detailError ? <p className="claims-card" role="alert">{detailError} <button className="claims-quiet" onClick={retry}>ลองอีกครั้ง</button></p>
-            : active && claim?.id === active ? <ClaimDetail claim={claim} onAdd={() => { setMessage(''); setForm(claim); }} />
+            : active && claim?.id === active ? <ClaimDetail claim={claim} onAdd={() => openForm('event', claim)} onEdit={() => openForm('edit', claim)} />
               : <p className="claims-card">{active ? 'กำลังโหลดรายละเอียด…' : 'เลือกเคสเพื่อดูรายละเอียด'}</p>}
         </div>
       </div>
-      {(form || shortcut) && <ClaimForm item={form === 'new' ? null : form} onClose={closeForm} onSaved={handleSaved} />}
+      {(form || shortcut) && <ClaimForm mode={form?.mode || 'new'} item={form?.item} onClose={closeForm} onSaved={handleSaved} />}
     </main>
   );
 }

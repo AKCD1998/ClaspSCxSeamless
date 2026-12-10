@@ -275,6 +275,12 @@ export function saveShopeeClaim(values, id) {
   return requestJson(path, { method: 'POST', body: JSON.stringify(values) });
 }
 
+export function updateShopeeClaimDetails(id, changes) {
+  return requestJson(`/app/shopee/claims/${encodeURIComponent(id)}`, {
+    method: 'PATCH', body: JSON.stringify(changes),
+  });
+}
+
 export async function getShopeeOrders(filters = {}) {
   const params = new URLSearchParams();
 
