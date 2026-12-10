@@ -214,7 +214,7 @@ function ClaimDetail({ claim, onAdd, onEdit }) {
   );
 }
 
-export default function ShopeeClaimsPage() {
+export default function ShopeeClaimsPage({ backLink = { to: '/shopee/inbox', label: 'รายงานอีเมล์จาก Shopee' } }) {
   const [params, setParams] = useSearchParams();
   const [cases, setCases] = useState(null);
   const [claim, setClaim] = useState(null);
@@ -296,7 +296,7 @@ export default function ShopeeClaimsPage() {
   return (
     <main className="shell shell-single-column claims-page">
       <header className="claims-heading claims-page-heading">
-        <div><Link className="action-card claims-back" to="/shopee/inbox"><span className="action-card-arrow" aria-hidden="true">←</span>รายงานอีเมล์จาก Shopee</Link><h1>ศูนย์เคลม</h1>
+        <div><Link className="action-card claims-back" to={backLink.to}><span className="action-card-arrow" aria-hidden="true">←</span>{backLink.label}</Link><h1>ศูนย์เคลม</h1>
           {cases && <p>{cases.length} เคสทั้งหมด · เปิดอยู่ {open} · ปิดแล้ว {cases.length - open}</p>}</div>
         <button type="button" className="claims-primary pressable" onClick={() => openForm('new')}>+ เปิดเคสใหม่</button>
       </header>
