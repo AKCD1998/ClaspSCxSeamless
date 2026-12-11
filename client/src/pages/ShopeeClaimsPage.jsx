@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getShopeeClaim, getShopeeClaims, saveShopeeClaim, updateShopeeClaimDetails } from '../services/api.js';
+import { fetchShopeeClaimReviewExcel, getShopeeClaim, getShopeeClaims, saveShopeeClaim, updateShopeeClaimDetails } from '../services/api.js';
 import ClaimProductPicker from '../components/ClaimProductPicker.jsx';
+import ClaimReviewFields, { ClaimReviewSummary } from '../components/ClaimReviewFields.jsx';
 import './shopeeClaims.css';
 
 const statuses = ['เปิดเคส', 'เช็กก่อนคีย์', 'รอตรวจการคีย์', 'รอลูกค้าตอบ', 'รอรับคืน', 'กำลังดำเนินการ', 'ปิดแล้ว'];
@@ -42,6 +43,7 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [kind, setKind] = useState('');
+  const [preparedReview, setPreparedReview] = useState(null);
   const editing = mode === 'edit';
   const addingEvent = mode === 'event';
   const initialCustomer = editing ? item.customerName || '' : '';
@@ -71,6 +73,16 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
     event.preventDefault();
     if (!canSave) return;
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (addingEvent && values['review-mode']) {
+      if (!preparedReview) {
+        setError('ตรวจผลและยืนยันหลักฐานก่อนบันทึกสำหรับ Excel');
+        return;
+      }
+      values.review = preparedReview;
+    }
+    for (const key of Object.keys(values)) {
+      if (key.startsWith('review-')) delete values[key];
+    }
     if (mode === 'new') {
       values.product = orderedItem.name;
       values.orderedItem = snapshot(orderedItem);
@@ -84,13 +96,13 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
         : await saveShopeeClaim(values, item?.id);
       onSaved(saved, mode);
     } catch (err) {
-      setError(err.status === 400 || err.status === 404 ? err.message : 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง');
+      setError([400, 404, 409].includes(err.status) ? err.message : 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง');
       setSaving(false);
     }
   }
 
   return (
-    <dialog ref={dialog} className="claims-dialog" aria-labelledby="claim-form-title"
+    <dialog ref={dialog} className={addingEvent ? 'claims-dialog claims-event-dialog' : 'claims-dialog'} aria-labelledby="claim-form-title"
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}>
       <form onSubmit={handleSubmit}>
         <header>
@@ -109,6 +121,7 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
               <label className="claims-span">สิ่งที่ทำหรือผลที่ได้<textarea name="result" rows={2} maxLength={3000} required /></label>
               <label className="claims-span">สถานะใหม่<select name="status"><option value="">คงเดิม · {item.status}</option><SelectOptions values={statuses} /></select></label>
               <label className="claims-span">งานถัดไป<textarea name="task" rows={2} maxLength={500} placeholder="เว้นว่างเพื่อคงงานเดิม" /></label>
+              <ClaimReviewFields claim={item} onPrepared={setPreparedReview} />
             </>
           ) : (
             <>
@@ -159,6 +172,34 @@ function ProductSnapshot({ label, product }) {
   return <div><dt>{label}</dt><dd>{product.name}{facts.length > 0 && <small>{facts.join(' · ')}</small>}</dd></div>;
 }
 
+function SavedClaimReview({ claimId, event }) {
+  const [error, setError] = useState('');
+  const [downloading, setDownloading] = useState(false);
+
+  async function download() {
+    setError('');
+    setDownloading(true);
+    try {
+      const blob = await fetchShopeeClaimReviewExcel(claimId, event.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${claimId}-review-${event.id}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    } catch (err) { setError(err.message); }
+    finally { setDownloading(false); }
+  }
+
+  return <div className="claims-review-export">
+    <ClaimReviewSummary review={event.review} />
+    {event.review.rows.length > 0 && <button type="button" className="claims-quiet pressable" onClick={download} disabled={downloading}>
+      {downloading ? 'กำลังเตรียม Excel…' : 'ดาวน์โหลด Excel 3 คอลัมน์'}
+    </button>}
+    {error && <p role="alert" className="claims-error">{error}</p>}
+  </div>;
+}
+
 function ClaimDetail({ claim, onAdd, onEdit }) {
   return (
     <>
@@ -206,6 +247,7 @@ function ClaimDetail({ claim, onAdd, onEdit }) {
               {event.handlingCostCents != null && <p className="claims-event-cost">ค่าใช้จ่ายครั้งนี้ {showCost(event.handlingCostCents)}</p>}
               {event.status && <Badge status={event.status} />}
               {event.task && <p className="claims-event-task"><strong>งานถัดไป ณ ตอนนั้น</strong> · {event.task}</p>}
+              {event.review && <SavedClaimReview claimId={claim.id} event={event} />}
             </li>
           ))}
         </ol>

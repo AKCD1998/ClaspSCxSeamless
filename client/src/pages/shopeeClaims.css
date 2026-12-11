@@ -95,6 +95,18 @@
 .claims-product-summary dt { color: var(--muted); font-size: .82rem; }
 .claims-product-summary dd { margin: 0; overflow-wrap: anywhere; }
 .claims-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
+.claims-event-dialog { width: min(720px, calc(100% - 24px)); }
+.claims-review, .claims-review-export { padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-top: 5px; min-width: 0; }
+.claims-review-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.claims-review :is(h3, p) { margin: 4px 0; }
+.claims-review-facts { margin: 6px 0; padding-inline-start: 1.2rem; overflow-wrap: anywhere; }
+.claims-review-source { padding: 6px 0; }
+.claims-review-source small { display: block; margin-top: 4px; }
+.claims-dialog label.claims-review-confirm { grid-template-columns: auto 1fr; align-items: start; }
+.claims-review-confirm input[type="checkbox"] { width: auto; margin-top: .25em; }
+@media (max-width: 560px) {
+  .claims-review .claims-review-fields, .claims-review .claims-review-group { grid-template-columns: minmax(0, 1fr); }
+}
 .claims-error, .claims-feedback:not(:empty) { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--panel); }
 .claims-feedback:empty { position: absolute; }
 @media (max-width: 930px) {
