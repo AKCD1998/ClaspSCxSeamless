@@ -275,6 +275,27 @@ export function saveShopeeClaim(values, id) {
   return requestJson(path, { method: 'POST', body: JSON.stringify(values) });
 }
 
+export function getShopeeClaimOrderEvidence(id, orderRef, signal) {
+  const query = new URLSearchParams({ orderRef });
+  return requestJson(`/app/shopee/claims/${encodeURIComponent(id)}/order-evidence?${query}`, { signal });
+}
+
+export function previewShopeeClaimReview(id, review) {
+  return requestJson(`/app/shopee/claims/${encodeURIComponent(id)}/review-preview`, {
+    method: 'POST', body: JSON.stringify(review),
+  });
+}
+
+export async function fetchShopeeClaimReviewExcel(id, eventId) {
+  const base = `${API_BASE_URL}/app/shopee/claims/${encodeURIComponent(id)}/events/${encodeURIComponent(eventId)}`;
+  const response = await fetch(`${base}/review.xlsx`, { credentials: 'include' });
+  if (!response.ok) {
+    const payload = await parseJsonResponse(response);
+    throw new Error(payload?.error?.message || 'ดาวน์โหลด Excel ไม่สำเร็จ');
+  }
+  return response.blob();
+}
+
 export function updateShopeeClaimDetails(id, changes) {
   return requestJson(`/app/shopee/claims/${encodeURIComponent(id)}`, {
     method: 'PATCH', body: JSON.stringify(changes),
