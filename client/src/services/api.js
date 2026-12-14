@@ -262,6 +262,12 @@ export function getShopeeClaims(signal) {
   return requestJson('/app/shopee/claims', { signal });
 }
 
+export function searchShopeeClaimsByCustomerName(query, signal) {
+  return requestJson('/app/shopee/claims/customer-name-search', {
+    method: 'POST', body: JSON.stringify({ query }), signal,
+  });
+}
+
 export function getShopeeClaim(id, signal) {
   return requestJson(`/app/shopee/claims/${encodeURIComponent(id)}`, { signal });
 }

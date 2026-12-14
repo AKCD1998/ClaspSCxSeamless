@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { fetchShopeeClaimReviewExcel, getShopeeClaim, getShopeeClaims, saveShopeeClaim, updateShopeeClaimDetails } from '../services/api.js';
+import { fetchShopeeClaimReviewExcel, getShopeeClaim, getShopeeClaims, saveShopeeClaim, searchShopeeClaimsByCustomerName, updateShopeeClaimDetails } from '../services/api.js';
 import ClaimProductPicker from '../components/ClaimProductPicker.jsx';
 import ClaimReviewFields, { ClaimReviewSummary } from '../components/ClaimReviewFields.jsx';
+import { matchesShopeeClaimSearch } from './shopeeClaimSearch.js';
 import './shopeeClaims.css';
 
 const statuses = ['เปิดเคส', 'เช็กก่อนคีย์', 'รอตรวจการคีย์', 'รอลูกค้าตอบ', 'รอรับคืน', 'กำลังดำเนินการ', 'ปิดแล้ว'];
@@ -262,6 +263,7 @@ export default function ShopeeClaimsPage({ backLink = { to: '/shopee/inbox', lab
   const [claim, setClaim] = useState(null);
   const [form, setForm] = useState(null);
   const [query, setQuery] = useState('');
+  const [customerLookup, setCustomerLookup] = useState(null);
   const [status, setStatus] = useState('');
   const [version, setVersion] = useState(0);
   const [listError, setListError] = useState('');
@@ -270,10 +272,11 @@ export default function ShopeeClaimsPage({ backLink = { to: '/shopee/inbox', lab
   const detailContainer = useRef(null);
 
   const search = query.trim().toLocaleLowerCase('th');
-  const matchesFilters = (item) =>
-    (!status || item.status === status)
-    && [item.id, item.product, item.orderRef, item.kind, item.summary, ...[item.orderedItem, item.sentItem].flatMap((p) =>
-      p ? [p.name, p.companyCode, p.barcode, p.packaging] : [])].some((value) => value?.toLocaleLowerCase('th').includes(search));
+  const nameQuery = search.length <= 160 ? search : '';
+  const nameResult = nameQuery && customerLookup?.query === nameQuery ? customerLookup : null;
+  const searchingName = nameQuery && !nameResult;
+  const matchesFilters = (item) => (!status || item.status === status)
+    && matchesShopeeClaimSearch(item, search, nameResult?.ids);
   const visible = (cases || []).filter(matchesFilters);
   const active = visible.find((item) => item.id === params.get('case'))?.id || visible[0]?.id;
   const shortcut = params.get('new') === '1';
@@ -286,6 +289,23 @@ export default function ShopeeClaimsPage({ backLink = { to: '/shopee/inbox', lab
     });
     return () => controller.abort();
   }, [version]);
+
+  useEffect(() => {
+    if (!nameQuery) return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const data = await searchShopeeClaimsByCustomerName(nameQuery, controller.signal);
+        if (!controller.signal.aborted) setCustomerLookup({ query: nameQuery, ids: new Set(data.caseIds) });
+      } catch {
+        if (!controller.signal.aborted) setCustomerLookup({ query: nameQuery, failed: true });
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [nameQuery, version]);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -348,18 +368,23 @@ export default function ShopeeClaimsPage({ backLink = { to: '/shopee/inbox', lab
         <section className="claims-card claims-queue" aria-label="รายการเคส">
           <h2>รายการเคส <small>{visible.length}</small></h2>
           <div className="claims-filters">
-            <input type="search" aria-label="ค้นหาเคส" placeholder="รหัสเคส สินค้า IC บาร์โค้ด หรือออเดอร์" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" aria-label="ค้นหาเคส" placeholder="รหัสเคส ชื่อลูกค้า สินค้า IC บาร์โค้ด หรือออเดอร์" value={query} onChange={(e) => setQuery(e.target.value)} />
             <select aria-label="กรองตามสถานะ" value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">ทุกสถานะ</option><SelectOptions values={statuses} />
             </select>
           </div>
+          {nameResult?.failed && <p role="status" className="claims-error">
+            ค้นหาชื่อลูกค้าไม่สำเร็จ <button className="claims-quiet" onClick={retry}>ลองอีกครั้ง</button>
+          </p>}
           {visible.length > 0 && <p className="claims-cost-overview">
             ค่าใช้จ่ายรวมในรายการนี้ <strong>{showCost(visibleCost)}</strong>
             {recordedCosts.length > 0 && <small>บันทึกแล้ว {recordedCosts.length}/{visible.length} เคส</small>}
           </p>}
           <div className="claims-list">
             {!cases && !listError && <p>กำลังโหลดเคส…</p>}
-            {cases && !visible.length && <p>{query || status ? 'ไม่พบเคสที่ตรงกับตัวกรอง' : 'ยังไม่มีเคส'}</p>}
+            {cases && !visible.length && !nameResult?.failed && <p>{
+              searchingName ? 'กำลังค้นหาชื่อลูกค้า…' : query || status ? 'ไม่พบเคสที่ตรงกับตัวกรอง' : 'ยังไม่มีเคส'
+            }</p>}
             {visible.map((item) => (
               <button key={item.id} type="button" className="claims-list-item" aria-current={item.id === active} onClick={() => choose(item.id)}>
                 <span className="claims-heading"><b>{item.id}</b><Badge status={item.status} /></span>
