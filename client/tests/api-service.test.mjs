@@ -51,6 +51,21 @@ test('getBootstrap calls the configured backend URL', async () => {
   assert.equal(payload.maxUploadMb, 20);
 });
 
+test('claims name search keeps the term in the request body and uses the existing session', async () => {
+  const controller = new AbortController();
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'http://api.test.local/api/app/shopee/claims/customer-name-search');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.credentials, 'include');
+    assert.equal(options.signal, controller.signal);
+    assert.deepEqual(JSON.parse(options.body), { query: 'ใจ' });
+    return new Response(JSON.stringify({ caseIds: ['CS-024'] }));
+  };
+
+  const api = await vite.ssrLoadModule('/src/services/api.js');
+  assert.deepEqual(await api.searchShopeeClaimsByCustomerName('ใจ', controller.signal), { caseIds: ['CS-024'] });
+});
+
 test('legacy Shopee review API keeps list filters and sends only the selected shop', async () => {
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
