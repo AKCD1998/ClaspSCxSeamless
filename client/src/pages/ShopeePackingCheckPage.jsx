@@ -181,7 +181,7 @@ export default function ShopeePackingCheckPage({ orders, recordResult, openOrder
           )}
           {order && (
             <>
-              {live && order.observedAt && <p>ข้อมูล All Orders ณ {new Date(order.observedAt)
+              {live && order.observedAt && <p>ข้อมูล All Orders{order.intraday ? ' รอบระหว่างวัน' : ''} ณ {new Date(order.observedAt)
                 .toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}</p>}
               {live && order.trialAt && !receipt && <p>บันทึกผลทดลองใบปะหน้าเมื่อ {new Date(order.trialAt)
                 .toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}</p>}
