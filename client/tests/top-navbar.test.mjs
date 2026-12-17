@@ -76,6 +76,7 @@ test('Shopee navigation includes the live email report and claims routes', async
       '/shopee/inbox',
       '/shopee/claims',
       '/shopee/orders',
+      '/shopee/packing',
       '/shopee/sales-summary',
       '/shopee/document-sync-status',
       '/accounting/print-bundle',
@@ -85,9 +86,10 @@ test('Shopee navigation includes the live email report and claims routes', async
   assert.equal(shopee.items[1].label, 'รายงานอีเมล์จาก Shopee');
   assert.equal(shopee.items[2].label, 'ศูนย์เคลม');
   assert.equal(shopee.items[3].label, 'ไทม์ไลน์คำสั่งซื้อ');
-  assert.equal(shopee.items[4].label, 'สรุปยอดขายสินค้า');
-  assert.equal(shopee.items[5].label, 'สถานะเอกสาร Shopee');
-  assert.equal(shopee.items[6].label, 'ชุดเอกสารบัญชี/ปริ้น');
+  assert.equal(shopee.items[4].label, 'ตรวจแพ็กออเดอร์');
+  assert.equal(shopee.items[5].label, 'สรุปยอดขายสินค้า');
+  assert.equal(shopee.items[6].label, 'สถานะเอกสาร Shopee');
+  assert.equal(shopee.items[7].label, 'ชุดเอกสารบัญชี/ปริ้น');
 });
 
 test('scoped Shopee navigation provides document status, Claims Center and logout', async () => {

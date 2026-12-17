@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AnimatedThemeBackground from './components/AnimatedThemeBackground.jsx';
-import TopNavBar, { SHOPEE_CLAIMS, SHOPEE_DOCUMENT_STATUS } from './components/TopNavBar.jsx';
+import TopNavBar, { SHOPEE_CLAIMS, SHOPEE_DOCUMENT_STATUS, SHOPEE_PACKING } from './components/TopNavBar.jsx';
 import AccountingPrintBundlePage from './pages/AccountingPrintBundlePage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -10,6 +10,7 @@ import PharmCareReportsPage from './pages/PharmCareReportsPage.jsx';
 import PharmCareUploadPage from './pages/PharmCareUploadPage.jsx';
 import ShopeeHistoryPage from './pages/ShopeeHistoryPage.jsx';
 import ShopeeOrdersPage from './pages/ShopeeOrdersPage.jsx';
+import ShopeePackingOrdersPage from './pages/ShopeePackingOrdersPage.jsx';
 import ShopeeReportsPage from './pages/ShopeeReportsPage.jsx';
 import ShopeeClaimsPage from './pages/ShopeeClaimsPage.jsx';
 import ShopeeSalesSummaryPage from './pages/ShopeeSalesSummaryPage.jsx';
@@ -80,6 +81,7 @@ export function AuthenticatedApp({ onLogout, role }) {
         <Route path="shopee/inbox" element={<ShopeeReportsPage />} />
         <Route path={SHOPEE_CLAIMS.to} element={<ShopeeClaimsPage />} />
         <Route path="shopee/orders" element={<ShopeeOrdersPage />} />
+        <Route path={SHOPEE_PACKING.to} element={<ShopeePackingOrdersPage canRefresh={role === 'admin'} />} />
         <Route path="shopee/sales-summary" element={<ShopeeSalesSummaryPage />} />
         <Route path={SHOPEE_DOCUMENT_STATUS.to} element={<ShopeeDocumentSyncStatusPage />} />
         <Route path="shopee/history" element={<ShopeeHistoryPage />} />
