@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchShopeeClaimReviewExcel, getShopeeClaim, getShopeeClaims, saveShopeeClaim, searchShopeeClaimsByCustomerName, updateShopeeClaimDetails } from '../services/api.js';
 import ClaimProductPicker from '../components/ClaimProductPicker.jsx';
+import ClaimOrderProducts, { orderLineLabel } from '../components/ClaimOrderProducts.jsx';
 import ClaimReviewFields, { ClaimReviewSummary } from '../components/ClaimReviewFields.jsx';
 import { getClaimItems } from '../components/shopeeClaimItems.js';
 import { matchesShopeeClaimSearch } from './shopeeClaimSearch.js';
@@ -40,8 +41,8 @@ const emptyProduct = { name: '' };
 
 function snapshot(product) {
   if (!product?.name?.trim()) return null;
-  const { name, companyCode = '', barcode = '', packaging = '' } = product;
-  return { name: name.trim(), companyCode, barcode, packaging: packaging.trim() };
+  const { name, companyCode = '', barcode = '', packaging = '', orderLine } = product;
+  return { name: name.trim(), companyCode, barcode, packaging: packaging.trim(), ...(orderLine && { orderLine }) };
 }
 
 function snapshotItems(items, showSent) {
@@ -68,8 +69,11 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
   const initialCustomer = editing ? item.customerName || '' : '';
   const initialItems = editing ? getClaimItems(item) : [{ orderedItem: emptyProduct, sentItem: null }];
   const [customerName, setCustomerName] = useState(initialCustomer);
+  const [orderRef, setOrderRef] = useState('');
   const [items, setItems] = useState(() => initialItems.map((row, key) => ({ ...row, key })));
   const nextItemKey = useRef(initialItems.length);
+  const orderNumber = orderRef.trim().toUpperCase();
+  const selectedOrderLines = new Set(items.map(({ orderedItem }) => orderedItem.orderLine?.index));
   const showSent = editing || wrongItemKinds.has(kind);
   const claimItems = snapshotItems(items, showSent);
   const changes = {};
@@ -88,6 +92,36 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
   function addProduct() {
     const key = nextItemKey.current++;
     setItems((current) => [...current, { key, orderedItem: emptyProduct, sentItem: null }]);
+  }
+
+  function changeOrderRef(value) {
+    setOrderRef(value);
+    if (value.trim().toUpperCase() === orderNumber || !items.some(({ orderedItem }) => orderedItem.orderLine)) return;
+    const key = nextItemKey.current++;
+    setItems((current) => {
+      const manualItems = current.filter(({ orderedItem }) => !orderedItem.orderLine);
+      return manualItems.length ? manualItems : [{ key, orderedItem: emptyProduct, sentItem: null }];
+    });
+  }
+
+  function removeProduct(key) {
+    const emptyKey = nextItemKey.current++;
+    setItems((current) => {
+      const rest = current.filter((row) => row.key !== key);
+      return rest.length ? rest : [{ key: emptyKey, orderedItem: emptyProduct, sentItem: null }];
+    });
+  }
+
+  function toggleOrderProduct(product) {
+    const existing = items.find(({ orderedItem }) => orderedItem.orderLine?.index === product.orderLine.index);
+    if (existing) return removeProduct(existing.key);
+    const key = nextItemKey.current++;
+    setItems((current) => {
+      if (current.length === 1 && !current[0].orderedItem.name.trim() && !current[0].sentItem?.name?.trim()) {
+        return [{ key, orderedItem: product, sentItem: null }];
+      }
+      return [...current, { key, orderedItem: product, sentItem: null }];
+    });
   }
 
   function updateProduct(key, field, product) {
@@ -154,17 +188,27 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
               <label className={editing ? 'claims-span' : undefined}>ชื่อลูกค้า (ถ้ามี)
                 <input name="customerName" maxLength={160} autoComplete="off" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
               </label>
-              {!editing && <label>เลขออเดอร์ (ถ้ามี)<input name="orderRef" maxLength={80} /></label>}
+              {!editing && <>
+                <label>เลขออเดอร์ (ถ้ามี)
+                  <input name="orderRef" maxLength={80} autoComplete="off" value={orderRef}
+                    onChange={(event) => changeOrderRef(event.target.value)} />
+                </label>
+                <ClaimOrderProducts key={orderNumber} orderRef={orderNumber} selected={selectedOrderLines} onToggle={toggleOrderProduct} />
+              </>}
               <div className="claims-span claims-item-list">
                 {items.map(({ key, orderedItem, sentItem }, index) => (
                   <div key={key} role="group" aria-label={`สินค้าที่เคลม รายการที่ ${index + 1}`} className="claims-product-fields" data-paired={showSent}>
-                    {items.length > 1 && <div className="claims-heading claims-span">
+                    {(items.length > 1 || orderedItem.orderLine) && <div className="claims-heading claims-span">
                       <span>รายการที่ {index + 1}</span>
                       <button type="button" className="claims-quiet claims-copy-product" aria-label={`ลบสินค้ารายการที่ ${index + 1}`}
-                        onClick={() => setItems((current) => current.filter((row) => row.key !== key))}>ลบสินค้า</button>
+                        onClick={() => removeProduct(key)}>ลบสินค้า</button>
                     </div>}
-                    <ClaimProductPicker label="สินค้าที่ลูกค้าสั่ง" value={orderedItem}
-                      onChange={(product) => updateProduct(key, 'orderedItem', product)} required />
+                    {orderedItem.orderLine
+                      ? <dl className="claims-product-summary claims-selected-product">
+                          <ProductSnapshot label="สินค้าที่ลูกค้าสั่ง" product={orderedItem} />
+                        </dl>
+                      : <ClaimProductPicker label="สินค้าที่ลูกค้าสั่ง" value={orderedItem}
+                          onChange={(product) => updateProduct(key, 'orderedItem', product)} required />}
                     {showSent && <div className="claims-sent-fields">
                       <ClaimProductPicker label="สินค้าที่ส่งจริง (ถ้าทราบ)" value={sentItem || emptyProduct}
                         onChange={(product) => updateProduct(key, 'sentItem', product)} />
@@ -206,7 +250,7 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
 }
 
 function ProductSnapshot({ label, product }) {
-  const facts = [product.companyCode, product.barcode, product.packaging].filter(Boolean);
+  const facts = [product.orderLine && orderLineLabel(product.orderLine), product.companyCode, product.barcode, product.packaging].filter(Boolean);
   return <div><dt>{label}</dt><dd>{product.name}{facts.length > 0 && <small>{facts.join(' · ')}</small>}</dd></div>;
 }
 

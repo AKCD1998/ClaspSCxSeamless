@@ -77,6 +77,15 @@
 .claims-dialog fieldset { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 0; padding: 0; border: 0; min-width: 0; }
 .claims-dialog label { display: grid; gap: 5px; font-size: .92rem; font-weight: 650; }
 .claims-span { grid-column: 1 / -1; }
+.claims-order-products { padding: 10px; border: 1px solid var(--border); border-radius: 9px; min-width: 0; }
+.claims-order-products h3 { margin: 0; font-size: .92rem; }
+.claims-order-products small { color: var(--muted); }
+.claims-order-products ul { padding: 0; margin: 6px 0 0; list-style: none; max-height: 230px; overflow: auto; }
+.claims-order-products li + li { border-top: 1px solid var(--border); }
+.claims-dialog .claims-order-products label { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding: 7px 4px; cursor: pointer; overflow-wrap: anywhere; }
+.claims-order-products input[type="checkbox"] { width: auto; margin: .2em 0 0; }
+.claims-order-products label small { display: block; font-weight: 400; }
+.claims-dialog .claims-selected-product { margin: 0; }
 .claims-item-list { display: grid; gap: 10px; min-width: 0; }
 .claims-product-fields { display: grid; gap: 10px; align-items: start; }
 .claims-product-fields[data-paired="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
