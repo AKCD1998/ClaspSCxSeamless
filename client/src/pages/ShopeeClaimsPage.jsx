@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { fetchShopeeClaimReviewExcel, getShopeeClaim, getShopeeClaims, saveShopeeClaim, searchShopeeClaimsByCustomerName, updateShopeeClaimDetails } from '../services/api.js';
 import ClaimProductPicker from '../components/ClaimProductPicker.jsx';
 import ClaimReviewFields, { ClaimReviewSummary } from '../components/ClaimReviewFields.jsx';
+import { getClaimItems } from '../components/shopeeClaimItems.js';
 import { matchesShopeeClaimSearch } from './shopeeClaimSearch.js';
 import './shopeeClaims.css';
 
@@ -35,8 +36,25 @@ function SelectOptions({ values }) {
   return values.map((value) => <option key={value}>{value}</option>);
 }
 
-function snapshot({ name, companyCode = '', barcode = '', packaging = '' }) {
-  return name.trim() ? { name: name.trim(), companyCode, barcode, packaging: packaging.trim() } : null;
+const emptyProduct = { name: '' };
+
+function snapshot(product) {
+  if (!product?.name?.trim()) return null;
+  const { name, companyCode = '', barcode = '', packaging = '' } = product;
+  return { name: name.trim(), companyCode, barcode, packaging: packaging.trim() };
+}
+
+function snapshotItems(items, showSent) {
+  return items.map(({ orderedItem, sentItem }) => ({
+    orderedItem: snapshot(orderedItem),
+    sentItem: showSent ? snapshot(sentItem) : null,
+  }));
+}
+
+function claimProductTitle(item) {
+  const items = getClaimItems(item);
+  const firstProduct = items[0].orderedItem.name;
+  return items.length === 1 ? firstProduct : `${firstProduct} + อีก ${items.length - 1} รายการ`;
 }
 
 function ClaimForm({ mode, item, onClose, onSaved }) {
@@ -48,19 +66,16 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
   const editing = mode === 'edit';
   const addingEvent = mode === 'event';
   const initialCustomer = editing ? item.customerName || '' : '';
-  const initialOrdered = editing ? item.orderedItem || { name: item.product } : { name: '' };
-  const initialSent = editing ? item.sentItem || { name: '' } : { name: '' };
+  const initialItems = editing ? getClaimItems(item) : [{ orderedItem: emptyProduct, sentItem: null }];
   const [customerName, setCustomerName] = useState(initialCustomer);
-  const [orderedItem, setOrderedItem] = useState(initialOrdered);
-  const [sentItem, setSentItem] = useState(initialSent);
+  const [items, setItems] = useState(() => initialItems.map((row, key) => ({ ...row, key })));
+  const nextItemKey = useRef(initialItems.length);
   const showSent = editing || wrongItemKinds.has(kind);
+  const claimItems = snapshotItems(items, showSent);
   const changes = {};
   if (editing) {
-    const ordered = snapshot(orderedItem);
-    const sent = snapshot(sentItem);
     if (customerName.trim() !== initialCustomer) changes.customerName = customerName.trim();
-    if (JSON.stringify(ordered) !== JSON.stringify(snapshot(initialOrdered))) changes.orderedItem = ordered;
-    if (JSON.stringify(sent) !== JSON.stringify(snapshot(initialSent))) changes.sentItem = sent;
+    if (JSON.stringify(claimItems) !== JSON.stringify(snapshotItems(initialItems, true))) changes.claimItems = claimItems;
   }
   const canSave = !saving && (!editing || Object.keys(changes).length > 0);
 
@@ -70,9 +85,22 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
     return () => node.close();
   }, []);
 
+  function addProduct() {
+    const key = nextItemKey.current++;
+    setItems((current) => [...current, { key, orderedItem: emptyProduct, sentItem: null }]);
+  }
+
+  function updateProduct(key, field, product) {
+    setItems((current) => current.map((row) => row.key === key ? { ...row, [field]: product } : row));
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (!canSave) return;
+    if (!addingEvent && claimItems.some(({ orderedItem }) => !orderedItem)) {
+      setError('กรุณาระบุสินค้าที่ลูกค้าสั่งทุกรายการ');
+      return;
+    }
     const values = Object.fromEntries(new FormData(event.currentTarget));
     if (addingEvent && values['review-mode']) {
       if (!preparedReview) {
@@ -84,11 +112,7 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
     for (const key of Object.keys(values)) {
       if (key.startsWith('review-')) delete values[key];
     }
-    if (mode === 'new') {
-      values.product = orderedItem.name;
-      values.orderedItem = snapshot(orderedItem);
-      values.sentItem = showSent ? snapshot(sentItem) : null;
-    }
+    if (mode === 'new') values.claimItems = claimItems;
     setError('');
     setSaving(true);
     try {
@@ -108,7 +132,7 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
       <form onSubmit={handleSubmit}>
         <header>
           <h2 id="claim-form-title">{formLabels[mode].title}</h2>
-          {item && <p>{item.id} · {item.product}</p>}
+          {item && <p>{item.id} · {claimProductTitle(item)}</p>}
         </header>
         <fieldset disabled={saving}>
           {!editing && <label>{addingEvent ? 'วันที่ดำเนินการ' : 'วันที่เคลม'}
@@ -131,15 +155,28 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
                 <input name="customerName" maxLength={160} autoComplete="off" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
               </label>
               {!editing && <label>เลขออเดอร์ (ถ้ามี)<input name="orderRef" maxLength={80} /></label>}
-              <div className="claims-span claims-product-fields" data-paired={showSent}>
-                <ClaimProductPicker label="สินค้าที่ลูกค้าสั่ง" value={orderedItem} onChange={setOrderedItem} required={!editing} />
-                {showSent && <div className="claims-sent-fields">
-                  <ClaimProductPicker label="สินค้าที่ส่งจริง (ถ้าทราบ)" value={sentItem} onChange={setSentItem} />
-                  {orderedItem.companyCode && !sentItem.name &&
-                    <button type="button" className="claims-quiet claims-copy-product" onClick={() => setSentItem({ ...orderedItem, packaging: '' })}>
-                      ใช้สินค้าเดิม เลือกแพ็กใหม่
-                    </button>}
-                </div>}
+              <div className="claims-span claims-item-list">
+                {items.map(({ key, orderedItem, sentItem }, index) => (
+                  <div key={key} role="group" aria-label={`สินค้าที่เคลม รายการที่ ${index + 1}`} className="claims-product-fields" data-paired={showSent}>
+                    {items.length > 1 && <div className="claims-heading claims-span">
+                      <span>รายการที่ {index + 1}</span>
+                      <button type="button" className="claims-quiet claims-copy-product" aria-label={`ลบสินค้ารายการที่ ${index + 1}`}
+                        onClick={() => setItems((current) => current.filter((row) => row.key !== key))}>ลบสินค้า</button>
+                    </div>}
+                    <ClaimProductPicker label="สินค้าที่ลูกค้าสั่ง" value={orderedItem}
+                      onChange={(product) => updateProduct(key, 'orderedItem', product)} required />
+                    {showSent && <div className="claims-sent-fields">
+                      <ClaimProductPicker label="สินค้าที่ส่งจริง (ถ้าทราบ)" value={sentItem || emptyProduct}
+                        onChange={(product) => updateProduct(key, 'sentItem', product)} />
+                      {orderedItem.companyCode && !sentItem?.name &&
+                        <button type="button" className="claims-quiet claims-copy-product"
+                          onClick={() => updateProduct(key, 'sentItem', { ...orderedItem, packaging: '' })}>
+                          ใช้สินค้าเดิม เลือกแพ็กใหม่
+                        </button>}
+                    </div>}
+                  </div>
+                ))}
+                <button type="button" className="claims-quiet claims-copy-product" onClick={addProduct}>+ เพิ่มสินค้าในเคส</button>
               </div>
               {!editing && <>
                 <label className="claims-span">สิ่งที่เกิดขึ้น<textarea name="summary" rows={2} maxLength={3000} required /></label>
@@ -202,6 +239,7 @@ function SavedClaimReview({ claimId, event }) {
 }
 
 function ClaimDetail({ claim, onAdd, onEdit }) {
+  const items = getClaimItems(claim);
   return (
     <>
       <article className="claims-card">
@@ -209,15 +247,16 @@ function ClaimDetail({ claim, onAdd, onEdit }) {
           <div className="claims-meta"><b>{claim.id}</b><span>{claim.kind}</span><span>วันที่เคลม {showDay(claim.date)}</span></div>
           <button type="button" className="claims-quiet pressable" onClick={onEdit}>แก้ไขเคส</button>
         </div>
-        <h2>{claim.orderedItem?.name || claim.product}</h2>
+        <h2>{claimProductTitle(claim)}</h2>
         {claim.customerName && <p className="claims-order">ลูกค้า {claim.customerName}</p>}
         {claim.orderRef && <p className="claims-order">เลขออเดอร์ {claim.orderRef}</p>}
-        {(claim.orderedItem?.companyCode || claim.orderedItem?.barcode || claim.orderedItem?.packaging || claim.sentItem) && (
-          <dl className="claims-product-summary">
-            {claim.orderedItem && <ProductSnapshot label="สินค้าที่ลูกค้าสั่ง" product={claim.orderedItem} />}
-            {claim.sentItem && <ProductSnapshot label="สินค้าที่ส่งจริง" product={claim.sentItem} />}
-          </dl>
-        )}
+        {items.map(({ orderedItem, sentItem }, index) => (
+          (items.length > 1 || orderedItem.companyCode || orderedItem.barcode || orderedItem.packaging || sentItem) &&
+            <dl key={index} className="claims-product-summary">
+              <ProductSnapshot label={items.length > 1 ? `สินค้าที่ลูกค้าสั่ง · รายการที่ ${index + 1}` : 'สินค้าที่ลูกค้าสั่ง'} product={orderedItem} />
+              {sentItem && <ProductSnapshot label="สินค้าที่ส่งจริง" product={sentItem} />}
+            </dl>
+        ))}
         <div className="claims-next"><small>งานถัดไป</small><h3>{claim.task}</h3></div>
         <div className="claims-meta"><span>สถานะปัจจุบัน</span><Badge status={claim.status} /></div>
         <p className="claims-cost"><span>ค่าใช้จ่ายรวมของเคส</span> <strong>{showCost(claim.handlingCostCents)}</strong></p>
@@ -388,7 +427,7 @@ export default function ShopeeClaimsPage({ backLink = { to: '/shopee/inbox', lab
             {visible.map((item) => (
               <button key={item.id} type="button" className="claims-list-item" aria-current={item.id === active} onClick={() => choose(item.id)}>
                 <span className="claims-heading"><b>{item.id}</b><Badge status={item.status} /></span>
-                <strong>{item.orderedItem?.name || item.product}</strong>
+                <strong>{claimProductTitle(item)}</strong>
                 <span>{item.kind}{item.orderRef ? ` · ${item.orderRef}` : ''}</span>
                 <span className="claims-teaser">→ {item.task}</span>
               </button>

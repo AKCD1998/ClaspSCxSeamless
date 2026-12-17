@@ -77,6 +77,7 @@
 .claims-dialog fieldset { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 12px 0; padding: 0; border: 0; min-width: 0; }
 .claims-dialog label { display: grid; gap: 5px; font-size: .92rem; font-weight: 650; }
 .claims-span { grid-column: 1 / -1; }
+.claims-item-list { display: grid; gap: 10px; min-width: 0; }
 .claims-product-fields { display: grid; gap: 10px; align-items: start; }
 .claims-product-fields[data-paired="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .claims-sent-fields { display: grid; gap: 5px; min-width: 0; }
