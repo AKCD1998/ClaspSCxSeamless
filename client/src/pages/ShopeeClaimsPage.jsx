@@ -41,8 +41,13 @@ const emptyProduct = { name: '' };
 
 function snapshot(product) {
   if (!product?.name?.trim()) return null;
-  const { name, companyCode = '', barcode = '', packaging = '', orderLine } = product;
-  return { name: name.trim(), companyCode, barcode, packaging: packaging.trim(), ...(orderLine && { orderLine }) };
+  const { name, companyCode = '', barcode = '', packaging = '', orderLine, affectedQuantity } = product;
+  const item = { name: name.trim(), companyCode, barcode, packaging: packaging.trim() };
+  if (orderLine) {
+    item.orderLine = orderLine;
+    if (affectedQuantity != null && affectedQuantity !== '') item.affectedQuantity = Number(affectedQuantity);
+  }
+  return item;
 }
 
 function snapshotItems(items, showSent) {
@@ -204,9 +209,19 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
                         onClick={() => removeProduct(key)}>ลบสินค้า</button>
                     </div>}
                     {orderedItem.orderLine
-                      ? <dl className="claims-product-summary claims-selected-product">
-                          <ProductSnapshot label="สินค้าที่ลูกค้าสั่ง" product={orderedItem} />
-                        </dl>
+                      ? <div className="claims-selected-product">
+                          <dl className="claims-product-summary">
+                            <ProductSnapshot label="สินค้าที่ลูกค้าสั่ง" product={orderedItem} showAffected={false} />
+                          </dl>
+                          <label>จำนวนที่เคลม
+                            <input type="number" inputMode="numeric" min="1" max={Number.MAX_SAFE_INTEGER} step="1"
+                              required={!editing || initialItems[key]?.orderedItem.affectedQuantity != null}
+                              value={orderedItem.affectedQuantity ?? ''}
+                              onChange={(event) => updateProduct(key, 'orderedItem', {
+                                ...orderedItem, affectedQuantity: event.target.value,
+                              })} />
+                          </label>
+                        </div>
                       : <ClaimProductPicker label="สินค้าที่ลูกค้าสั่ง" value={orderedItem}
                           onChange={(product) => updateProduct(key, 'orderedItem', product)} required />}
                     {showSent && <div className="claims-sent-fields">
@@ -249,8 +264,12 @@ function ClaimForm({ mode, item, onClose, onSaved }) {
   );
 }
 
-function ProductSnapshot({ label, product }) {
-  const facts = [product.orderLine && orderLineLabel(product.orderLine), product.companyCode, product.barcode, product.packaging].filter(Boolean);
+function ProductSnapshot({ label, product, showAffected = true }) {
+  const facts = [
+    product.orderLine && orderLineLabel(product.orderLine),
+    showAffected && product.orderLine && `จำนวนที่เคลม ${product.affectedQuantity ?? 'ยังไม่ระบุ'}`,
+    product.companyCode, product.barcode, product.packaging,
+  ].filter(Boolean);
   return <div><dt>{label}</dt><dd>{product.name}{facts.length > 0 && <small>{facts.join(' · ')}</small>}</dd></div>;
 }
 
