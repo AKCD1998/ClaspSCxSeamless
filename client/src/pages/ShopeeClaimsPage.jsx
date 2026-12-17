@@ -301,7 +301,7 @@ function SavedClaimReview({ claimId, event }) {
   </div>;
 }
 
-function ClaimDetail({ claim, onAdd, onEdit }) {
+export function ClaimDetail({ claim, onAdd, onEdit }) {
   const items = getClaimItems(claim);
   return (
     <>
@@ -314,7 +314,7 @@ function ClaimDetail({ claim, onAdd, onEdit }) {
         {claim.customerName && <p className="claims-order">ลูกค้า {claim.customerName}</p>}
         {claim.orderRef && <p className="claims-order">เลขออเดอร์ {claim.orderRef}</p>}
         {items.map(({ orderedItem, sentItem }, index) => (
-          (items.length > 1 || orderedItem.companyCode || orderedItem.barcode || orderedItem.packaging || sentItem) &&
+          (items.length > 1 || orderedItem.orderLine || orderedItem.companyCode || orderedItem.barcode || orderedItem.packaging || sentItem) &&
             <dl key={index} className="claims-product-summary">
               <ProductSnapshot label={items.length > 1 ? `สินค้าที่ลูกค้าสั่ง · รายการที่ ${index + 1}` : 'สินค้าที่ลูกค้าสั่ง'} product={orderedItem} />
               {sentItem && <ProductSnapshot label="สินค้าที่ส่งจริง" product={sentItem} />}
