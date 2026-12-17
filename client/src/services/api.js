@@ -352,6 +352,13 @@ export function refreshShopeePackingReferences() {
   return requestJson('/app/shopee/packing/refresh', { method: 'POST' });
 }
 
+export function uploadShopeePackingSnapshot(file, observedAt) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('observedAt', observedAt);
+  return requestJson('/app/shopee/packing/intraday', { method: 'POST', body: form });
+}
+
 export async function getShopeeOrder(orderNumber, options = {}) {
   const params = new URLSearchParams();
   if (options.shopCode) params.set('shopCode', options.shopCode);
