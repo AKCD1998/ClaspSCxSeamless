@@ -276,6 +276,10 @@ export function searchShopeeClaimProducts(q, signal) {
   return requestJson(`/app/shopee/claims/products?${new URLSearchParams({ q })}`, { signal });
 }
 
+export function getShopeeClaimOrderProducts(orderRef, signal) {
+  return requestJson(`/app/shopee/claims/order-products?${new URLSearchParams({ orderRef })}`, { signal });
+}
+
 export function saveShopeeClaim(values, id) {
   const path = id ? `/app/shopee/claims/${encodeURIComponent(id)}/events` : '/app/shopee/claims';
   return requestJson(path, { method: 'POST', body: JSON.stringify(values) });
