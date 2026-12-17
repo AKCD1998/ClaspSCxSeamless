@@ -227,7 +227,9 @@ export default function ClaimReviewFields({ claim, onPrepared }) {
       </details>}
       <h3 className="claims-span">สิ่งที่ส่ง ลูกค้าเก็บ และคลังรับคืน</h3>
       <Field name="shipment" label="เลขพัสดุหรืออ้างอิงเหตุการณ์ส่ง" />
-      <Field name="sent-sku" label="SKU ที่ส่งจริง" defaultValue={claim.sentItem?.companyCode ?? ''} />
+      <Field name="sent-sku" label="SKU ที่ส่งจริง" defaultValue={
+        claim.claimItems?.length > 1 ? '' : claim.sentItem?.companyCode ?? ''
+      } />
       <Field name="sent-unit" label="รหัสหน่วย POS ที่ส่งจริง" />
       <Field name="shipped" label="จำนวนที่ส่งจริง" numeric />
       <Field name="kept" label="จำนวนที่ลูกค้าเก็บ" numeric />
