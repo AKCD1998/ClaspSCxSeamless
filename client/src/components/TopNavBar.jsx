@@ -5,6 +5,7 @@ export const SHOPEE_DOCUMENT_STATUS = {
   to: '/shopee/document-sync-status', end: false, label: 'สถานะเอกสาร Shopee',
 };
 export const SHOPEE_CLAIMS = { to: '/shopee/claims', end: false, label: 'ศูนย์เคลม' };
+export const SHOPEE_PACKING = { to: '/shopee/packing', end: false, label: 'ตรวจแพ็กออเดอร์' };
 
 export const NAV_GROUPS = [
   {
@@ -25,6 +26,7 @@ export const NAV_GROUPS = [
       { to: '/shopee/inbox', end: false, label: 'รายงานอีเมล์จาก Shopee' },
       SHOPEE_CLAIMS,
       { to: '/shopee/orders', end: false, label: 'ไทม์ไลน์คำสั่งซื้อ' },
+      SHOPEE_PACKING,
       { to: '/shopee/sales-summary', end: false, label: 'สรุปยอดขายสินค้า' },
       SHOPEE_DOCUMENT_STATUS,
       { to: '/accounting/print-bundle', end: false, label: 'ชุดเอกสารบัญชี/ปริ้น' },

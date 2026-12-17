@@ -321,6 +321,33 @@ export async function getShopeeOrders(filters = {}) {
   return requestJson(`/app/shopee/orders${query ? `?${query}` : ''}`);
 }
 
+const packingOrders = '/app/shopee/packing/orders';
+const packingOrder = orderNumber => `${packingOrders}/${encodeURIComponent(orderNumber)}`;
+
+export function getShopeePackingOrders({ page, orderNumber }, signal) {
+  return requestJson(`${packingOrders}?${new URLSearchParams({ page, orderNumber })}`, { signal });
+}
+
+export function getShopeePackingChecks({ page, orderNumber }, signal) {
+  return requestJson(`/app/shopee/packing/checks?${new URLSearchParams({ page, orderNumber })}`, { signal });
+}
+
+export function getShopeePackingOrder(orderNumber) {
+  return requestJson(packingOrder(orderNumber));
+}
+
+export function verifyShopeePackingLabel(orderNumber, label) {
+  return requestJson(packingOrder(orderNumber) + '/label', { method: 'POST', body: JSON.stringify({ label }) });
+}
+
+export function saveShopeePackingCheck(orderNumber, check) {
+  return requestJson(packingOrder(orderNumber) + '/check', { method: 'POST', body: JSON.stringify(check) });
+}
+
+export function refreshShopeePackingReferences() {
+  return requestJson('/app/shopee/packing/refresh', { method: 'POST' });
+}
+
 export async function getShopeeOrder(orderNumber, options = {}) {
   const params = new URLSearchParams();
   if (options.shopCode) params.set('shopCode', options.shopCode);
