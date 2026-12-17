@@ -328,6 +328,10 @@ export function getShopeePackingOrders({ page, orderNumber }, signal) {
   return requestJson(`${packingOrders}?${new URLSearchParams({ page, orderNumber })}`, { signal });
 }
 
+export function getShopeePackingChecks({ page, orderNumber }, signal) {
+  return requestJson(`/app/shopee/packing/checks?${new URLSearchParams({ page, orderNumber })}`, { signal });
+}
+
 export function getShopeePackingOrder(orderNumber) {
   return requestJson(packingOrder(orderNumber));
 }
